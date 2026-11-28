@@ -28,6 +28,13 @@ class Admission extends BaseController
         // return view('acedemic/student_admission');
 	}
 	public function student_admission(){
+        $permissions = new \App\Libraries\PermissionService($this->db);
+        $data['canAdd'] = $permissions->hasPermission(
+            'student_admission',
+            'add',
+            session()->get('adminloggedid')
+        );
+
 	    $query2= $this->db->query("SELECT * FROM prospect_sales ORDER BY prospect_no DESC ");
         $data['source']=$query2->getResultArray();
         foreach($data['source'] as $key => $value):

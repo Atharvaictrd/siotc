@@ -256,7 +256,9 @@ $sn = 0;
 <div class="row mt-2">
     <div class="col-md-10"></div>
     <div class="col-md-2">
+        <?php if (!empty($canEdit)): ?>
         <input type="submit" name="update" value="Update"  class="btn btn-warning">
+        <?php endif; ?>
     </div>
     
 

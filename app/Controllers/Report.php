@@ -20,8 +20,26 @@ class Report extends BaseController
 	}
     
     public function student_status(){
-      
-	    return view('acedemic/student_status');  
+        $permissions = new \App\Libraries\PermissionService($this->db);
+        $userId = session()->get('adminloggedid');
+        $data['canAdd'] = $permissions->hasPermission(
+            'student_status',
+            'add',
+            $userId
+        );
+
+        if (
+            strtoupper($this->request->getMethod()) === 'POST'
+            && $this->request->getPost('section') !== null
+            && !$data['canAdd']
+        ) {
+            return redirect()->back()->with(
+                'error',
+                'You do not have permission to insert student status.'
+            );
+        }
+
+	    return view('acedemic/student_status', $data);  
 	}
 
 }

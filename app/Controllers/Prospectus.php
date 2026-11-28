@@ -24,6 +24,18 @@ class Prospectus extends BaseController
 	}
 		public function prospectus_report()
 	{
+        $permission = new \App\Libraries\PermissionService($this->db);
+        $data['canAdd'] = $permission->hasPermission(
+            'prospectus_report',
+            'add',
+            session()->get('adminloggedid')
+        );
+        $data['canDelete'] = $permission->hasPermission(
+            'prospectus_report',
+            'delete',
+            session()->get('adminloggedid')
+        );
+
 	    helper(['form', 'url']); 
 	   $fee_search_key=array();
 	   $student_name=$this->request->getVar('student_name');
@@ -320,6 +332,16 @@ ORDER BY student_name ASC
 	
 	public function create_prospect_enquired()
 	{
+        $permission = new \App\Libraries\PermissionService($this->db);
+        $userId = session()->get('adminloggedid');
+
+        if (!$permission->hasPermission('prospectus_enquired', 'add', $userId)) {
+            return redirect()->to(base_url(route_to('prospectus_enquired')))->with(
+                'error',
+                'You do not have permission to add prospectus enquiries.'
+            );
+        }
+
     	$data1 = $this->request->getVar();
     	   
 		$prospect = new Prospect();
@@ -359,6 +381,16 @@ ORDER BY student_name ASC
 		return redirect()->to( base_url('prospectus') )->with('error', $msg);
     }
     	public function delete_prospect_enquired(){
+        $permission = new \App\Libraries\PermissionService($this->db);
+        $userId = session()->get('adminloggedid');
+
+        if (!$permission->hasPermission('prospectus_enquired', 'delete', $userId)) {
+            return redirect()->to(base_url(route_to('prospectus_enquired')))->with(
+                'error',
+                'You do not have permission to delete prospectus enquiries.'
+            );
+        }
+
 	    	$id = $this->request->getVar('id');
 		$model = new prospect();
 		$data['user'] = $model->where('prospect_id', $id)->delete();
@@ -366,6 +398,16 @@ ORDER BY student_name ASC
 		return redirect()->to( base_url('prospectus_enquired') )->with('error', $msg);
     }
     	public function delete_prospect_report(){
+        $permission = new \App\Libraries\PermissionService($this->db);
+        $userId = session()->get('adminloggedid');
+
+        if (!$permission->hasPermission('prospectus_report', 'delete', $userId)) {
+            return redirect()->to(base_url('prospectus_report'))->with(
+                'error',
+                'You do not have permission to delete prospectus reports.'
+            );
+        }
+
 	    	$id = $this->request->getVar('id');
 		$model = new prospect();
 		$data['user'] = $model->where('prospect_id', $id)->delete();

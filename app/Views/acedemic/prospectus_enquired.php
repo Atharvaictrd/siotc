@@ -236,8 +236,11 @@ echo $no = $enq->prospect_no + 1;
                         <div class="form-group row">
                             <label class="col-lg-4 col-form-label form-label">&nbsp;</label>
                             <div class="col-lg-6">
+                                <?php if (!empty($canAdd)): ?>
                                 <button type="submit" class="btn btn-primary col-xl-3">Submit</button>
+                                
                                 <button type="reset" class="btn btn-danger col-xl-3">Cancel</button>
+                                <?php endif; ?>
                             </div>
                         </div>
                     </form>
@@ -381,7 +384,9 @@ echo $no = $enq->prospect_no + 1;
 
                                 <td style="white-space:nowrap;">
                                     <!--<a href="id=<?php echo $fees_collection['prospect_id']; ?>" ><i class="fa fa-pen-to-square" style="color:blue;font-size:20px;"></i></a> /-->
+                                    <?php if (!empty($canDelete)): ?>
                                     <a href="delete_prospect_enquired?id=<?php echo $fees_collection['prospect_id']; ?>" onclick="return confirm('Are you sure you want to reset this data?');"><i class="fa fa-trash-can" style="color:red;font-size:20px;"></i></a>
+                                    <?php endif; ?>
                                 </td>
                             </tr>
                         <?php      } ?>

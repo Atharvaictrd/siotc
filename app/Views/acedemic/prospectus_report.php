@@ -243,7 +243,11 @@ $count = 0;
                             <td><span style="color:red;font-size:12px;">Already Admission Taken!</span></td>
                              <?php }else{ ?>
                              
+                              <?php if (!empty($canAdd)): ?>
                               <td><a class="btn btn-sm btn-warning" href="<?= base_url('student_admission/new_admission') ?>?id=<?php echo $fees_collection['prospect_no'];?>">Admission</a></td>
+                              <?php else: ?>
+                              <td></td>
+                              <?php endif; ?>
                              <?php } ?>
                               <td ><?php echo $i;?></td>
                               <td ><?php echo $fees_collection['prospect_no'];?></td>
@@ -259,7 +263,10 @@ $count = 0;
                                 <td ><?php echo $fees_collection['amount'];?></td>
                                <td style="white-space:nowrap;">
                                    <!--<a href="id=<?php echo $fees_collection['prospect_id'];?>" ><i class="fa fa-pen-to-square" style="color:blue;font-size:20px;"></i></a> / -->
-                               <a href="delete_prospect_report?id=<?php echo $fees_collection['prospect_id'];?>" onclick="return confirm('Are you sure you want to reset this data?');"><i class="fa fa-trash-can" style="color:red;font-size:20px;"></i></a></td>
+                               <?php if (!empty($canDelete)): ?>
+                               <a href="delete_prospect_report?id=<?php echo $fees_collection['prospect_id'];?>" onclick="return confirm('Are you sure you want to reset this data?');"><i class="fa fa-trash-can" style="color:red;font-size:20px;"></i></a>
+                               <?php endif; ?>
+                               </td>
                             </tr>
    <?php	$i++;  } ?>
 </tbody>

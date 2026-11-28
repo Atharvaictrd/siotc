@@ -39,8 +39,10 @@
 <div class="panel-heading">
 <h3 class="panel-title">Student Admission</h3>
 <div class="panel-heading-btn">
+    <?php if (!empty($canAdd)): ?>
     <a href=""  class="btn btn-info" name="n_student" id="n_student" style="float:left;" data-bs-toggle="modal" data-bs-target="#myModal">Existing Student </a>
 <a href="<?= base_url();?>student_admission/new_admission " class="btn btn-primary" name="n_student" id="n_student">New Student +</a>
+    <?php endif; ?>
 </div>
 </div>
 
@@ -164,8 +166,10 @@ Student Name</b></div>
 <div class="form-group row">
 <label class="col-lg-4 col-form-label form-label">&nbsp;</label>
 <div class="col-lg-6">
+<?php if (!empty($canAdd)): ?>
 <input type="submit" id="next" name="next" class="btn btn-success col-xl-4" value="Next"/>
 <button type="Reset" class="btn btn-danger col-xl-4">Cancel</button>
+<?php endif; ?>
 </div>
 </div>
 

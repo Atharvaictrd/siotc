@@ -102,7 +102,9 @@
                         </select>
                     </div>
                     <div class="col-md-2 d-flex align-items-end">
+                        <?php if (!empty($canAdd)): ?>
                         <button type="submit" class="btn btn-primary w-100">Submit</button>
+                        <?php endif; ?>
                     </div>
                 </div>
             </form>

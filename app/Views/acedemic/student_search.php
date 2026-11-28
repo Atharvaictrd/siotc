@@ -341,12 +341,13 @@ class="odd gradeX clickable-row" data-href='<?=base_url();?>student_admission_fo
 <td><?= date('d-m-Y', strtotime($row['date_of_admission'])); ?> </td>
 <td><?= $row['session_year']; ?></td>
 <td>
-    
+    <?php if (!empty($canDelete)): ?>
               <a title="Remove" href="<?=base_url();?>delete_student_list/<?=$row['student_admission_id'];?>"  
               onclick="if (confirm('Are you sure You want to delete.?')){return true;}else{event.stopPropagation(); event.preventDefault();};" 
               >
               <img src="<?=base_url();?>public/record_drop.png" height="12" width="12">
               </a>
+    <?php endif; ?>
               </td>
 </tr>
 <?php endforeach; ?>

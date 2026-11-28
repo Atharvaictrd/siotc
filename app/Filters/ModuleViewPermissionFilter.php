@@ -20,7 +20,7 @@ class ModuleViewPermissionFilter implements FilterInterface
         'delete_prospect_enquired' => ['prospectus_enquired', 'delete'],
         'delete_prospect_report' => ['prospectus_report', 'delete'],
         'insert_section' => ['section_allocation', 'add'],
-        'delete_student_list' => ['student_admission', 'delete'],
+        'delete_student_list' => ['student_search', 'delete'],
         'student_admission_form' => ['student_admission', 'edit'],
         'update_std_data' => ['student_admission', 'edit'],
         'add_new_employee' => ['hr_management', 'add'],
