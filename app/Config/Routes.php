@@ -332,7 +332,9 @@ use CodeIgniter\Router\RouteCollection;
     $routes->match(['get','post'],'/delete_fees/(:num)', 'DeleteController::delete_fees/$1', [
         'filter' => ['isAdminLoggedin', 'moduleViewPermission']
     ]);
-    $routes->match(['get','post'],'/delete_bus_fees/(:num)', 'DeleteController::delete_bus_fees/$1');
+    $routes->match(['get','post'],'/delete_bus_fees/(:num)', 'DeleteController::delete_bus_fees/$1', [
+        'filter' => ['isAdminLoggedin', 'moduleViewPermission']
+    ]);
     $routes->match(['get','post'],'/delete_management/(:num)', 'DeleteController::delete_management/$1');
 
     //new routes
@@ -350,9 +352,9 @@ $routes->post('delete_user/(:num)', 'Admin::delete_user/$1');
 $routes->post('update_user/(:num)', 'Admin::update_user/$1');
 $routes->post('delete_user/(:num)', 'Admin::delete_user/$1');
 $routes->get('create_menu', 'Admin::create_menu');
-$routes->post('save_custom_menu', 'Admin::save_custom_menu');
-$routes->get('edit_custom_menu/(:num)', 'Admin::edit_custom_menu/$1');
-$routes->post('update_custom_menu/(:num)', 'Admin::update_custom_menu/$1');
+$routes->post('save_module_menu', 'Admin::save_module_menu');
+$routes->get('edit_module_menu/(:num)', 'Admin::edit_module_menu/$1');
+$routes->post('update_module_menu/(:num)', 'Admin::update_module_menu/$1');
 $routes->post('delete_custom_menu/(:num)', 'Admin::delete_custom_menu/$1');
 });
 });

@@ -284,11 +284,11 @@ foreach ($groupedModules as $groupName => $groupModules) {
                                                      $rowsToRender = [$module];
 
 if (($module['module_key'] ?? '') === 'fees_report') {
-    $rowsToRender = array_merge($rowsToRender, $feesReportChildren);
-}
-
-if (($module['module_key'] ?? '') === 'fees_report_page') {
-    $rowsToRender = array_merge($rowsToRender, $reportPageChildren);
+    $rowsToRender = array_merge(
+        $rowsToRender,
+        $feesReportChildren,
+        $reportPageChildren
+    );
 }
                                                   ?>
                                                   <?php foreach ($rowsToRender as $rowModule): ?>

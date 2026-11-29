@@ -22,7 +22,14 @@ class HrController extends BaseController
 	    return view('administrator/add_teachers');
 	}
 	public function hr_management(){
-	    return view('administrator/hr_management');
+	    $permissions = new \App\Libraries\PermissionService($this->db);
+	    $userId = session()->get('adminloggedid');
+
+	    $data['canAddEmployee'] = $permissions->hasPermission('hr_management', 'add', $userId);
+	    $data['canEditEmployee'] = $permissions->hasPermission('hr_management', 'edit', $userId);
+	    $data['canDeleteEmployee'] = $permissions->hasPermission('hr_management', 'delete', $userId);
+
+	    return view('administrator/hr_management', $data);
 	}
 	public function add_new_employee(){
 	    $db = \Config\Database::connect();

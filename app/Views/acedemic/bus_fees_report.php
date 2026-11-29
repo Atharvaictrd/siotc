@@ -134,7 +134,6 @@ Bus Fees Report</h3>
 
 <div class="panel-body">
     <h4 class="text-center">Bus Fees Report</h4>
-    <!--<p class="text-center"> <b>Student Name : <?php echo $student_detail1->salutation.' '.$student_detail1->first_name.' '.$student_detail1->middle_name.' '.$student_detail1->last_name;?></b></p>-->
 <table id="data-table-buttons" class="table table-striped table-bordered align-middle w-100 text-nowrap">
 <thead>
 <tr>

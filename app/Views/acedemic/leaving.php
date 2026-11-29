@@ -121,6 +121,7 @@
 <h4 class="panel-title">Leaving Certificate</h4>
 </div>
 <div class="panel-body">
+
 <form class="form-horizontal" data-parsley-validate="true" name="demo-form" method="post">
 <div class="form-group row">
    <div class="col-xl-6" ><b>Student Name</b></div>
@@ -180,17 +181,18 @@ Reason of leaving</b></div>
 <div class="form-group row">
 <label class="col-lg-4 col-form-label form-label">&nbsp;</label>
 <div class="col-lg-6">
+  <?php if (!empty($canAddLeavingCertificate)): ?>
 <button type="submit" class="btn btn-warning col-xl-4" name="submit">Submit</button>
 </div>
 </div>
 </form>
+
+<?php endif; ?>
 </div>
 <div class="hljs-wrapper">
 <pre><code class="html" data-url="<?= base_url('assets/data/table-manage/keytable.json'); ?>"></code></pre>
 </div>
-
 </div>
-
 </div>
 
 </div>

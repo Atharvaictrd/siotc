@@ -64,7 +64,9 @@
 <div class="panel-heading-btn">
 
 <div class="box-tools pull-right">
+            <?php if (!empty($canAddEmployee)): ?>
             <button type="button" class="btn btn-primary"  id="add_new_emp">Add New Employee</button>
+            <?php endif; ?>
           </div>
 </div>
 </div>
@@ -102,13 +104,18 @@
 						<td><?=$formattedDate;?></td>
 						<td><?=$row->designation;?></td>
 					    <td class=" dt-center">
+							<?php if (!empty($canEditEmployee)): ?>
 					        <button class="btn btn-warning btn-xs manageSalary" title="Generate Salary Slip!" data-id="<?=$row->emp_id;?>" data-name="<?=$row->name;?>"><i class="fa fa-money"></i></button> 
-					        <!--<button class="btn btn-primary btn-xs addSalary" title="Hello World!"><i class="fa fa-gratipay"></i></button> -->
+
+					        
 					        <button class="btn btn-success btn-xs editEmp" title="Edit!" data-id="<?=$row->id;?>" data-name="<?=$row->name;?>"><i class="fa fa-edit"></i></button> 
+					        <?php endif; ?>
+					        <?php if (!empty($canDeleteEmployee)): ?>
 					        <a title="Remove" href="<?=base_url();?>delete_emp/<?=$row->id;?>"  
 	  		                onclick="if (confirm('Are you sure You want to delete?')){return true;}else{event.stopPropagation(); event.preventDefault();};" 
 	  		                class="btn btn-danger btn-xs">
 					        <i class="fa fa-trash"></i></a>
+					        <?php endif; ?>
 					    </td>
 				    </tr>
 				    <?php

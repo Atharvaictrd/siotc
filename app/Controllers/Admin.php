@@ -820,7 +820,24 @@ public function prospectus()
 
     public function leaving()
     {
-        return view('acedemic/leaving');
+        $permissions = new \App\Libraries\PermissionService($this->db);
+        $userId = session()->get('adminloggedid');
+        $data['canAddLeavingCertificate'] = $permissions->hasPermission(
+            'leaving',
+            'add',
+            $userId
+        );
+
+        if (
+            strtoupper($this->request->getMethod()) === 'POST'
+            && !$data['canAddLeavingCertificate']
+        ) {
+            return $this->response
+                ->setStatusCode(403)
+                ->setBody('You do not have permission to add Leaving Certificates.');
+        }
+
+        return view('acedemic/leaving', $data);
     }
 
     public function cert_leaving()
@@ -835,7 +852,23 @@ public function prospectus()
     }
     public function bonafied()
     {
-        return view('acedemic/bonafied');
+        $permissions = new \App\Libraries\PermissionService($this->db);
+        $data['canAddBonafiedCertificate'] = $permissions->hasPermission(
+            'bonafied',
+            'add',
+            session()->get('adminloggedid')
+        );
+
+        if (
+            $this->request->getPost('submit') !== null
+            && !$data['canAddBonafiedCertificate']
+        ) {
+            return $this->response
+                ->setStatusCode(403)
+                ->setBody('You do not have permission to add Bonafied Certificates.');
+        }
+
+        return view('acedemic/bonafied', $data);
     }
     public function leaving_list()
     {
@@ -945,7 +978,7 @@ public function prospectus()
             ->get()
             ->getResultArray();
 
-        $feesReportModuleId = $this->getFeesReportModuleId();
+        $feesReportModuleIds = $this->getFeesReportModuleIds();
         $permissionQuery = $this->db->table('permissions p')
             ->select('p.permission_id, p.module_id, p.action_name')
             ->join('modules m', 'm.module_id = p.module_id')
@@ -953,8 +986,8 @@ public function prospectus()
             ->groupStart()
             ->where('m.route IS NOT NULL', null, false);
 
-        if ($feesReportModuleId !== null) {
-            $permissionQuery->orWhere('m.parent_id', $feesReportModuleId);
+        if ($feesReportModuleIds !== []) {
+            $permissionQuery->orWhereIn('m.module_id', $feesReportModuleIds);
         }
 
         $data['permissions'] = $permissionQuery
@@ -1680,7 +1713,14 @@ public function prospectus()
     }
     public function Bus_collection_report()
     {
-        return view('acedemic/bus_collection_report');
+        $permissions = new \App\Libraries\PermissionService($this->db);
+        $data['canDeleteBusFees'] = $permissions->hasPermission(
+            'bus_collection_report',
+            'delete',
+            session()->get('adminloggedid')
+        );
+
+        return view('acedemic/bus_collection_report', $data);
     }
     public function student_fees_report()
     {
@@ -2255,7 +2295,13 @@ public function prospectus()
 
         $data['selectedRole'] = $userRole['role_id'] ?? '';
 
-        $feesReportModuleId = $this->getFeesReportModuleId();
+        $data['moduleHierarchy'] = $this->db->table('modules')
+            ->select('module_id, module_name, module_key, parent_id')
+            ->where('status', 1)
+            ->get()
+            ->getResultArray();
+
+        $feesReportModuleIds = $this->getFeesReportModuleIds();
 
         // Active modules with parent names
         $moduleQuery = $this->db->table('modules m')
@@ -2264,8 +2310,8 @@ public function prospectus()
             ->groupStart()
             ->where('m.route IS NOT NULL', null, false);
 
-        if ($feesReportModuleId !== null) {
-            $moduleQuery->orWhere('m.parent_id', $feesReportModuleId);
+        if ($feesReportModuleIds !== []) {
+            $moduleQuery->orWhereIn('m.module_id', $feesReportModuleIds);
         }
 
         $data['modules'] = $moduleQuery
@@ -2287,8 +2333,8 @@ public function prospectus()
             ->groupStart()
             ->where('m.route IS NOT NULL', null, false);
 
-        if ($feesReportModuleId !== null) {
-            $permissionQuery->orWhere('m.parent_id', $feesReportModuleId);
+        if ($feesReportModuleIds !== []) {
+            $permissionQuery->orWhereIn('m.module_id', $feesReportModuleIds);
         }
 
         $data['permissions'] = $permissionQuery
@@ -2605,9 +2651,51 @@ public function prospectus()
         return $module === null ? null : (int) $module['module_id'];
     }
 
+    private function getFeesReportModuleIds(): array
+    {
+        $modules = $this->db->table('modules')
+            ->select('module_id, module_key, parent_id')
+            ->where('status', 1)
+            ->get()
+            ->getResultArray();
+
+        $childrenByParent = [];
+        $feesReportModuleId = null;
+
+        foreach ($modules as $module) {
+            $moduleId = (int) $module['module_id'];
+
+            if (($module['module_key'] ?? '') === 'fees_report') {
+                $feesReportModuleId = $moduleId;
+            }
+
+            if ($module['parent_id'] !== null) {
+                $childrenByParent[(int) $module['parent_id']][] = $moduleId;
+            }
+        }
+
+        if ($feesReportModuleId === null) {
+            return [];
+        }
+
+        $moduleIds = [$feesReportModuleId];
+        $seenModuleIds = [$feesReportModuleId => true];
+
+        for ($index = 0; $index < count($moduleIds); $index++) {
+            foreach ($childrenByParent[$moduleIds[$index]] ?? [] as $childModuleId) {
+                if (!isset($seenModuleIds[$childModuleId])) {
+                    $seenModuleIds[$childModuleId] = true;
+                    $moduleIds[] = $childModuleId;
+                }
+            }
+        }
+
+        return $moduleIds;
+    }
+
     private function getAssignablePermissionIds(): array
     {
-        $feesReportModuleId = $this->getFeesReportModuleId();
+        $feesReportModuleIds = $this->getFeesReportModuleIds();
         $permissionQuery = $this->db->table('permissions p')
             ->select('p.permission_id')
             ->join('modules m', 'm.module_id = p.module_id')
@@ -2615,8 +2703,8 @@ public function prospectus()
             ->groupStart()
             ->where('m.route IS NOT NULL', null, false);
 
-        if ($feesReportModuleId !== null) {
-            $permissionQuery->orWhere('m.parent_id', $feesReportModuleId);
+        if ($feesReportModuleIds !== []) {
+            $permissionQuery->orWhereIn('m.module_id', $feesReportModuleIds);
         }
 
         $rows = $permissionQuery
@@ -2650,156 +2738,249 @@ public function prospectus()
 
         return array_values(array_unique($permissionIds));
     }
-    public function create_menu()
-    {
-        $menuModel = new UserCustomMenuModel();
+public function create_menu()
+{
+    $data['modules'] = $this->db->table('modules')
+        ->orderBy('parent_id', 'ASC')
+        ->orderBy('sort_order', 'ASC')
+        ->get()
+        ->getResultArray();
 
-        $data['users'] = $this->db->table('user')
-            ->select('user_id, full_name, user_name')
-            ->orderBy('full_name', 'ASC')
-            ->get()
-            ->getResultArray();
+    // Main sections and parent menus for dropdown
+    $data['parentMenus'] = $this->db->table('modules')
+        ->where('status', 1)
+        ->where('is_menu', 1)
+        ->orderBy('sort_order', 'ASC')
+        ->get()
+        ->getResultArray();
 
-        $data['menus'] = $menuModel
-            ->select('user_custom_menus.*, user.full_name')
-            ->join('user', 'user.user_id = user_custom_menus.user_id')
-            ->orderBy('user_custom_menus.menu_id', 'DESC')
-            ->findAll();
+        $menuModel = new \App\Models\UserCustomMenuModel();
 
-        return view('administrator/create_menu', $data);
+$data['customMenus'] = $menuModel
+    ->select('user_custom_menus.*, user.full_name, user.user_name')
+    ->join('user', 'user.user_id = user_custom_menus.user_id')
+    ->orderBy('user_custom_menus.menu_id', 'DESC')
+    ->findAll();
+
+    return view('administrator/create_menu', $data);
+}
+
+  public function save_module_menu()
+{
+    $menuType = $this->request->getPost('menu_type');
+    $parentId = $this->request->getPost('parent_id');
+    $menuName = trim($this->request->getPost('module_name'));
+    $route    = trim($this->request->getPost('route') ?? '');
+    $icon     = trim($this->request->getPost('icon') ?? '');
+    $sort     = (int) $this->request->getPost('sort_order');
+
+    // Basic validation
+    if (
+        !in_array($menuType, ['main', 'parent', 'submenu'], true) ||
+        $menuName === ''
+    ) {
+        return redirect()->back()
+            ->withInput()
+            ->with('error', 'Please enter valid menu details.');
     }
 
-    public function save_custom_menu()
-    {
-        $menuModel = new UserCustomMenuModel();
+    // Main Section has no parent
+    if ($menuType === 'main') {
+        $parentId = null;
+    } else {
 
-        $userId   = (int) $this->request->getPost('user_id');
-        $parentId = $this->request->getPost('parent_id');
-        $menuName = trim($this->request->getPost('menu_name'));
-        $route    = trim($this->request->getPost('route'));
-        $icon     = trim($this->request->getPost('icon'));
-        $sort     = (int) $this->request->getPost('sort_order');
-
-        if (!$userId || $menuName === '') {
-            return redirect()->back()->with('error', 'User and Menu Name are required.');
+        if (empty($parentId)) {
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Please select a parent menu.');
         }
 
-        $userExists = $this->db->table('user')
-            ->where('user_id', $userId)
-            ->countAllResults();
+        $parent = $this->db->table('modules')
+            ->where('module_id', (int) $parentId)
+            ->where('status', 1)
+            ->where('is_menu', 1)
+            ->get()
+            ->getRowArray();
 
-        if (!$userExists) {
-            return redirect()->back()->with('error', 'Invalid user selected.');
+        if (!$parent) {
+            return redirect()->back()
+                ->with('error', 'Invalid parent menu.');
         }
 
-        if (!empty($parentId)) {
-            $parent = $menuModel->where('menu_id', (int) $parentId)
-                ->where('user_id', $userId)
-                ->where('parent_id', null)
-                ->first();
+        $parentParentId = (int) ($parent['parent_id'] ?? 0);
 
-            if (!$parent) {
-                return redirect()->back()->with('error', 'Invalid parent menu.');
-            }
-        } else {
-            $parentId = null;
+        // Parent Menu must belong to Main Section
+        if ($menuType === 'parent' && $parentParentId !== 0) {
+            return redirect()->back()
+                ->with('error', 'Select a Main Section as parent.');
         }
 
-        $menuModel->insert([
-            'user_id'   => $userId,
-            'parent_id' => $parentId,
-            'menu_name' => $menuName,
-            'route'     => $route ?: null,
-            'icon'      => $icon ?: 'fa fa-folder',
-            'sort_order' => $sort,
-            'is_menu'   => 1,
-            'status'    => 1
-        ]);
+        // Submenu must belong to a Parent Menu
+        if ($menuType === 'submenu' && $parentParentId === 0) {
+            return redirect()->back()
+                ->with('error', 'Select a Parent Menu for submenu.');
+        }
+    }
 
+    // Generate unique module_key
+    $baseKey = strtolower($menuName);
+    $baseKey = preg_replace('/[^a-z0-9]+/', '_', $baseKey);
+    $baseKey = trim($baseKey, '_');
+
+    if ($baseKey === '') {
+        return redirect()->back()
+            ->with('error', 'Unable to generate module key.');
+    }
+
+    $moduleKey = $baseKey;
+    $counter = 1;
+
+    while (
+        $this->db->table('modules')
+            ->where('module_key', $moduleKey)
+            ->countAllResults() > 0
+    ) {
+        $moduleKey = $baseKey . '_' . $counter;
+        $counter++;
+    }
+
+    // Insert menu
+    $this->db->table('modules')->insert([
+        'parent_id'  => $parentId,
+        'module_name' => $menuName,
+        'module_key'  => $moduleKey,
+        'route'       => $route !== '' ? $route : null,
+        'icon'        => $icon !== '' ? $icon : 'fa fa-folder',
+        'sort_order'  => $sort,
+        'is_menu'     => 1,
+        'status'      => 1
+    ]);
+
+    return redirect()->to(base_url('create_menu'))
+        ->with('success', 'Menu created successfully.');
+}
+
+public function edit_module_menu($id)
+{
+    $module = $this->db->table('modules')
+        ->where('module_id', $id)
+        ->get()
+        ->getRowArray();
+
+    if (!$module) {
         return redirect()->to(base_url('create_menu'))
-            ->with('success', 'Menu created successfully.');
+            ->with('error', 'Menu not found.');
     }
 
-    public function edit_custom_menu($id)
-    {
-        $menuModel = new UserCustomMenuModel();
+    $data['module'] = $module;
 
-        $data['menu'] = $menuModel->find($id);
+    $data['parentMenus'] = $this->db->table('modules')
+        ->where('status', 1)
+        ->where('is_menu', 1)
+        ->where('module_id !=', $id)
+        ->orderBy('sort_order', 'ASC')
+        ->get()
+        ->getResultArray();
 
-        if (!$data['menu']) {
-            return redirect()->to(base_url('create_menu'))
-                ->with('error', 'Menu not found.');
+    return view('administrator/edit_module_menu', $data);
+}
+public function update_module_menu($id)
+{
+    $module = $this->db->table('modules')
+        ->where('module_id', $id)
+        ->get()
+        ->getRowArray();
+
+    if (!$module) {
+        return redirect()->to(base_url('create_menu'))
+            ->with('error', 'Menu not found.');
+    }
+
+    $menuType = $this->request->getPost('menu_type');
+    $parentId = $this->request->getPost('parent_id');
+    $menuName = trim($this->request->getPost('module_name'));
+
+    if (
+        !in_array($menuType, ['main', 'parent', 'submenu'], true) ||
+        $menuName === ''
+    ) {
+        return redirect()->back()->withInput()
+            ->with('error', 'Invalid menu details.');
+    }
+
+    if ($menuType === 'main') {
+        $parentId = null;
+    } else {
+        if (empty($parentId) || (int)$parentId === (int)$id) {
+            return redirect()->back()
+                ->with('error', 'Please select a valid parent.');
         }
 
-        $data['users'] = $this->db->table('user')
-            ->select('user_id, full_name, user_name')
-            ->orderBy('full_name', 'ASC')
+        $parent = $this->db->table('modules')
+            ->where('module_id', (int)$parentId)
+            ->where('status', 1)
+            ->where('is_menu', 1)
+            ->get()
+            ->getRowArray();
+
+        if (!$parent) {
+            return redirect()->back()
+                ->with('error', 'Parent menu not found.');
+        }
+
+        $parentParentId = (int)($parent['parent_id'] ?? 0);
+
+        if ($menuType === 'parent' && $parentParentId !== 0) {
+            return redirect()->back()
+                ->with('error', 'Select a Main Section.');
+        }
+
+        if ($menuType === 'submenu' && $parentParentId === 0) {
+            return redirect()->back()
+                ->with('error', 'Select a Parent Menu.');
+        }
+    }
+
+    // Prevent moving a menu under its own descendant.
+    $descendants = [];
+    $pending = [$id];
+
+    while (!empty($pending)) {
+        $currentId = array_shift($pending);
+
+        $children = $this->db->table('modules')
+            ->select('module_id')
+            ->where('parent_id', $currentId)
             ->get()
             ->getResultArray();
 
-        $data['parentMenus'] = $menuModel
-            ->where('user_id', $data['menu']['user_id'])
-            ->where('parent_id', null)
-            ->where('menu_id !=', $id)
-            ->findAll();
-
-        return view('administrator/edit_custom_menu', $data);
+        foreach ($children as $child) {
+            $childId = (int)$child['module_id'];
+            $descendants[] = $childId;
+            $pending[] = $childId;
+        }
     }
 
-    public function update_custom_menu($id)
-    {
-        $menuModel = new UserCustomMenuModel();
+    if ($parentId !== null &&
+        in_array((int)$parentId, $descendants, true)) {
+        return redirect()->back()
+            ->with('error', 'A menu cannot be placed under its own submenu.');
+    }
 
-        $menu = $menuModel->find($id);
-
-        if (!$menu) {
-            return redirect()->to(base_url('create_menu'))
-                ->with('error', 'Menu not found.');
-        }
-
-        $userId   = (int) $this->request->getPost('user_id');
-        $parentId = $this->request->getPost('parent_id');
-        $menuName = trim($this->request->getPost('menu_name'));
-
-        if (!$userId || $menuName === '') {
-            return redirect()->back()->with('error', 'User and Menu Name are required.');
-        }
-
-        $userExists = $this->db->table('user')
-            ->where('user_id', $userId)
-            ->countAllResults();
-
-        if (!$userExists) {
-            return redirect()->back()->with('error', 'Invalid user selected.');
-        }
-
-        if (!empty($parentId)) {
-            $parent = $menuModel->where('menu_id', (int) $parentId)
-                ->where('user_id', $userId)
-                ->where('parent_id', null)
-                ->first();
-
-            if (!$parent || (int) $parentId === (int) $id) {
-                return redirect()->back()->with('error', 'Invalid parent menu.');
-            }
-        } else {
-            $parentId = null;
-        }
-
-        $menuModel->update($id, [
-            'user_id'    => $userId,
+    $this->db->table('modules')
+        ->where('module_id', $id)
+        ->update([
             'parent_id'  => $parentId,
-            'menu_name'  => $menuName,
-            'route'      => trim($this->request->getPost('route')) ?: null,
-            'icon'       => trim($this->request->getPost('icon')) ?: 'fa fa-folder',
-            'sort_order' => (int) $this->request->getPost('sort_order'),
-            'status'     => (int) $this->request->getPost('status'),
-            'updated_at' => date('Y-m-d H:i:s')
+            'module_name' => $menuName,
+            'route'       => trim($this->request->getPost('route') ?? '') ?: null,
+            'icon'        => trim($this->request->getPost('icon') ?? '') ?: 'fa fa-folder',
+            'sort_order'  => (int)$this->request->getPost('sort_order'),
+            'is_menu'     => 1
         ]);
 
-        return redirect()->to(base_url('create_menu'))
-            ->with('success', 'Menu updated successfully.');
-    }
+    return redirect()->to(base_url('create_menu'))
+        ->with('success', 'Sidebar menu updated successfully.');
+}
 
     public function delete_custom_menu($id)
     {

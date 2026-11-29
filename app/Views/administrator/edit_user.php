@@ -157,6 +157,40 @@
                     $assignedPermissions ?? []
                 );
 
+                $moduleMap = [];
+
+                foreach (($moduleHierarchy ?? $modules) as $module) {
+                    $moduleMap[(int) $module['module_id']] = $module;
+                }
+
+                $getModulePath = function ($module) use ($moduleMap) {
+                    $path = [$module['module_name']];
+                    $parentId = (int) ($module['parent_id'] ?? 0);
+
+                    while ($parentId > 0 && isset($moduleMap[$parentId])) {
+                        $parent = $moduleMap[$parentId];
+                        array_unshift($path, $parent['module_name']);
+                        $parentId = (int) ($parent['parent_id'] ?? 0);
+                    }
+
+                    return implode(' > ', $path);
+                };
+
+                $isFeesReportBranch = function ($module) use ($moduleMap) {
+                    $current = $module;
+
+                    while ($current !== null) {
+                        if (($current['module_key'] ?? '') === 'fees_report') {
+                            return true;
+                        }
+
+                        $parentId = (int) ($current['parent_id'] ?? 0);
+                        $current = $moduleMap[$parentId] ?? null;
+                    }
+
+                    return false;
+                };
+
                 $groupedModules = [];
 
                 foreach ($modules as $module) {
@@ -213,7 +247,11 @@
                                                 <tr>
 
                                                     <td>
-                                                        <?= esc($module['module_name']) ?>
+                                                        <?= esc(
+                                                            $isFeesReportBranch($module)
+                                                                ? $getModulePath($module)
+                                                                : $module['module_name']
+                                                        ) ?>
                                                     </td>
 
                                                     <?php foreach ($actions as $action): ?>

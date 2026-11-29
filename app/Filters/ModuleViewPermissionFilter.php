@@ -28,7 +28,7 @@ class ModuleViewPermissionFilter implements FilterInterface
         'delete_emp' => ['hr_management', 'delete'],
         'add_teacher' => ['hr_management', 'add'],
         'delete_fees' => ['fees_report', 'delete'],
-        'delete_bus_fees' => ['fees_report', 'delete'],
+        'delete_bus_fees' => ['bus_collection_report', 'delete'],
         'delete_management' => ['fees_report', 'delete'],
         'insert_other_fees' => ['collect_other_fees', 'add'],
         'fees_report/insert_management' => ['management_concession', 'add'],

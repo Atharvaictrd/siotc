@@ -79,7 +79,9 @@ Student Reg. No</b></div>
 <div class="form-group row">
 <label class="col-lg-4 col-form-label form-label">&nbsp;</label>
 <div class="col-lg-6">
+<?php if (!empty($canAddBonafiedCertificate)): ?>
 <input type="submit" class="btn btn-warning col-xl-4" name="submit" id="searchBtn" value="Submit"> 
+<?php endif; ?>
 </div>
 </div>
 </form>
@@ -95,7 +97,14 @@ Student Reg. No</b></div>
 </div>
 
 <?php
-if(!empty($_POST['stu_name']) && !empty($_POST['stu_reg']) && !empty($_POST['date']) && !empty($_POST['session'])){
+if (
+    !empty($canAddBonafiedCertificate)
+    && isset($_POST['submit'])
+    && !empty($_POST['stu_name'])
+    && !empty($_POST['stu_reg'])
+    && !empty($_POST['date'])
+    && !empty($_POST['session'])
+) {
 ?>
 <div class="row" >
 <div class="col-xl-12">
