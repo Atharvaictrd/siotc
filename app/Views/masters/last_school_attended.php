@@ -25,6 +25,7 @@
            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
 <?php endif; ?>
+
 <div class="panel panel-inverse" data-sortable-id="form-validation-1">
 
 <div class="panel-heading">
@@ -49,7 +50,9 @@
 <div class="form-group row">
 <label class="col-lg-4 col-form-label form-label">&nbsp;</label>
 <div class="col-lg-8">
+<?php if ($canAdd): ?>
 <button type="submit" class="btn btn-primary">Insert</button>
+<?php endif; ?>
 </div>
 </div>
 </form>
@@ -59,6 +62,7 @@
 <div class="hljs-wrapper">
 <pre><code class="html" data-url="../assets/data/form-validation/code-1.json"></code></pre>
 </div>
+
 
 </div>
 
@@ -95,7 +99,9 @@
     <thead>
         <th>sno</th>
         <th>Deduction</th>
+        
         <th>Action</th>
+     
     </thead>
     <tbody>
         <tr>
@@ -107,13 +113,17 @@
         ?>
         <td><?=$sn++;?></td>
         <td><?=$row->school_name;?></td>
+  
         <td>
+              <?php if ($canDelete): ?>
               <a title="Remove" href="<?=base_url();?>masters/delete_last_school_attended/<?=$row->s_id;?>"  
               onclick="if (confirm('Are you sure You want to delete.?')){return true;}else{event.stopPropagation(); event.preventDefault();};" 
               >
               <img src="<?=base_url();?>public/record_drop.png" height="12" width="12">
               </a>
+              <?php endif; ?>
         </td>
+   
         </tr>
         <?php
         }

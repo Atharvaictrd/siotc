@@ -68,7 +68,9 @@
 <div class="form-group row">
 <label class="col-lg-4 col-form-label form-label">&nbsp;</label>
 <div class="col-lg-8">
+<?php if ($canAdd): ?>
 <button type="submit" class="btn btn-primary">Insert</button>
+<?php endif; ?>
 <button type="reset" class="btn btn-danger">Cancel</button>
 </div>
 </div>
@@ -144,16 +146,19 @@
         <td><?=$sn++;?></td>
         <td><?=$row['component'];?></td>
         <td>
+            <?php if ($canEdit): ?>
             <a title="Edit" href="<?=base_url();?>masters/edit_fee_components/<?=$row['fee_component_id'];?>" class="btn btn-success btn-sm">
               <!--<span class="fa fa-success fw-fa"></span> -->
               <span class="fa fa-edit fw-fa"></span>
               </a>
-             
+            <?php endif; ?>
+            <?php if ($canDelete): ?>
               <a title="Remove" href="<?=base_url();?>masters/delete_fee_components/<?=$row['fee_component_id'];?>"  
               onclick="if (confirm('Are you sure You want to delete.?')){return true;}else{event.stopPropagation(); event.preventDefault();};" 
               class="btn btn-danger btn-sm">
               <span class="fa fa-trash fw-fa"></span>
               </a>
+            <?php endif; ?>
         </td>
         </tr>
        <?php endforeach; ?>

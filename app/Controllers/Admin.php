@@ -966,6 +966,13 @@ public function prospectus()
 
     public function create_user()
     {
+        $permission = new \App\Libraries\PermissionService($this->db);
+        $userId = session()->get('adminloggedid');
+
+        $data['canAddUser'] = $permission->hasPermission('create_user', 'add', $userId);
+        $data['canEditUser'] = $permission->hasPermission('create_user', 'edit', $userId);
+        $data['canDeleteUser'] = $permission->hasPermission('create_user', 'delete', $userId);
+
         $data['roles'] = $this->db->table('roles')
             ->where('status', 1)
             ->orderBy('role_name', 'ASC')
@@ -992,12 +999,6 @@ public function prospectus()
 
         $data['permissions'] = $permissionQuery
             ->groupEnd()
-            ->whereNotIn('m.module_key', [
-                'user_management',
-                'roles_permissions',
-                'create_user',
-                'create_menu'
-            ])
             ->orderBy('p.module_id', 'ASC')
             ->orderBy('p.permission_id', 'ASC')
             ->get()
@@ -1808,6 +1809,11 @@ public function prospectus()
     {
         $roleId = $this->request->getGet('role_id');
         $feesReportModuleId = $this->getFeesReportModuleId();
+        $permission = new \App\Libraries\PermissionService($this->db);
+        $userId = session()->get('adminloggedid');
+
+        $data['canAddRole'] = $permission->hasPermission('roles_permissions', 'add', $userId);
+        $data['canEditRole'] = $permission->hasPermission('roles_permissions', 'edit', $userId);
 
         $data['roles'] = $this->db->table('roles')
             ->orderBy('role_id', 'DESC')
@@ -1829,11 +1835,6 @@ public function prospectus()
         $data['modules'] = $moduleQuery
             ->groupEnd()
             ->where('m.status', 1)
-            ->whereNotIn('m.module_key', [
-                'user_management',
-                'roles_permissions',
-                'create_user'
-            ])
             ->orderBy('m.sort_order', 'ASC')
             ->orderBy('m.module_id', 'ASC')
             ->get()
@@ -1841,12 +1842,6 @@ public function prospectus()
 
         $data['permissions'] = $this->db->table('permissions p')
             ->join('modules m', 'm.module_id = p.module_id')
-            ->whereNotIn('m.module_key', [
-                'user_management',
-                'roles_permissions',
-                'create_user',
-                'create_menu'
-            ])
             ->orderBy('p.module_id', 'ASC')
             ->get()
             ->getResultArray();
@@ -2317,12 +2312,6 @@ public function prospectus()
         $data['modules'] = $moduleQuery
             ->groupEnd()
             ->where('m.status', 1)
-            ->whereNotIn('m.module_key', [
-                'user_management',
-                'roles_permissions',
-                'create_user',
-                'create_menu'
-            ])
             ->orderBy('m.sort_order', 'ASC')
             ->get()
             ->getResultArray();
@@ -2340,12 +2329,6 @@ public function prospectus()
         $data['permissions'] = $permissionQuery
             ->groupEnd()
             ->where('m.status', 1)
-            ->whereNotIn('m.module_key', [
-                'user_management',
-                'roles_permissions',
-                'create_user',
-                'create_menu'
-            ])
             ->orderBy('p.module_id', 'ASC')
             ->orderBy('p.permission_id', 'ASC')
             ->get()
@@ -2709,12 +2692,6 @@ public function prospectus()
 
         $rows = $permissionQuery
             ->groupEnd()
-            ->whereNotIn('m.module_key', [
-                'user_management',
-                'roles_permissions',
-                'create_user',
-                'create_menu'
-            ])
             ->get()
             ->getResultArray();
 
@@ -2740,6 +2717,13 @@ public function prospectus()
     }
 public function create_menu()
 {
+    $permission = new \App\Libraries\PermissionService($this->db);
+    $userId = session()->get('adminloggedid');
+
+    $data['canAddMenu'] = $permission->hasPermission('create_menu', 'add', $userId);
+    $data['canEditMenu'] = $permission->hasPermission('create_menu', 'edit', $userId);
+    $data['canDeleteMenu'] = $permission->hasPermission('create_menu', 'delete', $userId);
+
     $data['modules'] = $this->db->table('modules')
         ->orderBy('parent_id', 'ASC')
         ->orderBy('sort_order', 'ASC')

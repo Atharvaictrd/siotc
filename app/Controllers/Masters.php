@@ -5,16 +5,41 @@ use App\Models\UserModel;
 
 class Masters extends BaseController
 {
+
+private $masterPermissionService;
+
+private function checkMasterPermission(string $moduleKey)
+{
+    $this->masterPermissionService = new \App\Libraries\PermissionService();
+    $userId = session()->get('adminloggedid');
+
+    if (!$this->masterPermissionService->hasPermission($moduleKey, 'view', $userId)) {
+        return redirect()->to('masters')
+            ->with('error', 'You do not have permission to access this page.');
+    }
+
+    return null;
+}
+
 public function masters()
 {
 	return view('masters/index1');
 }
 public function last_school_attended()
 	{
+	    if ($denied = $this->checkMasterPermission('last_school_attended')) {
+	        return $denied;
+	    }
+
+        $userId = session()->get('adminloggedid');
+        $data['canAdd'] = $this->masterPermissionService->hasPermission('last_school_attended', 'add', $userId);
+        $data['canDelete'] = $this->masterPermissionService->hasPermission('last_school_attended', 'delete', $userId);
+
 	     $data['active_tab'] = 'last_school_attended';
 		return view('masters/last_school_attended', $data);
 	}
 public function delete_last_school_attended($s_id){
+
     $db = \Config\Database::connect();
     $query=$db->query("DELETE FROM `last_school_attended` WHERE s_id = '$s_id'");
     
@@ -25,6 +50,15 @@ public function delete_last_school_attended($s_id){
     }
 }
 public function reference_details(){
+        if ($denied = $this->checkMasterPermission('reference_details')) {
+            return $denied;
+        }
+
+        $userId = session()->get('adminloggedid');
+        $data['canAdd'] = $this->masterPermissionService->hasPermission('reference_details', 'add', $userId);
+        $data['canEdit'] = $this->masterPermissionService->hasPermission('reference_details', 'edit', $userId);
+        $data['canDelete'] = $this->masterPermissionService->hasPermission('reference_details', 'delete', $userId);
+
 	     $data['active_tab'] = 'reference_details';
 		return view('masters/reference_details', $data);
 	}
@@ -39,12 +73,30 @@ public function program(){
     return view('masters/program');
 }
 public function class(){
+    if ($denied = $this->checkMasterPermission('master_program')) {
+        return $denied;
+    }
+
+    $userId = session()->get('adminloggedid');
+    $data['canAdd'] = $this->masterPermissionService->hasPermission('master_program', 'add', $userId);
+    $data['canEdit'] = $this->masterPermissionService->hasPermission('master_program', 'edit', $userId);
+    $data['canDelete'] = $this->masterPermissionService->hasPermission('master_program', 'delete', $userId);
+
     $data['active_tab'] = 'class';
-    return view('masters/class');
+    return view('masters/class', $data);
 }
 public function sem(){
+    if ($denied = $this->checkMasterPermission('program_semester')) {
+        return $denied;
+    }
+
+    $userId = session()->get('adminloggedid');
+    $data['canAdd'] = $this->masterPermissionService->hasPermission('program_semester', 'add', $userId);
+    $data['canEdit'] = $this->masterPermissionService->hasPermission('program_semester', 'edit', $userId);
+    $data['canDelete'] = $this->masterPermissionService->hasPermission('program_semester', 'delete', $userId);
+
     $data['active_tab'] = 'sem';
-    return view('masters/sem');
+    return view('masters/sem', $data);
 }
 public function save_class(){
 	    $db = \Config\Database::connect();
@@ -406,8 +458,17 @@ public function update_subjects_list($subject_id){
         }
 }
 public function student_category(){
+    if ($denied = $this->checkMasterPermission('student_category')) {
+        return $denied;
+    }
+
+    $userId = session()->get('adminloggedid');
+    $data['canAdd'] = $this->masterPermissionService->hasPermission('student_category', 'add', $userId);
+    $data['canEdit'] = $this->masterPermissionService->hasPermission('student_category', 'edit', $userId);
+    $data['canDelete'] = $this->masterPermissionService->hasPermission('student_category', 'delete', $userId);
+
     $data['active_tab'] = 'student_category';
-    return view('masters/student_category');
+    return view('masters/student_category', $data);
 }
 public function save_student_category(){
      $db = \Config\Database::connect();
@@ -503,6 +564,15 @@ public function prospectus_list(){
 }
 
 public function fee_components(){
+    if ($denied = $this->checkMasterPermission('fee_components')) {
+        return $denied;
+    }
+
+    $userId = session()->get('adminloggedid');
+    $data['canAdd'] = $this->masterPermissionService->hasPermission('fee_components', 'add', $userId);
+    $data['canEdit'] = $this->masterPermissionService->hasPermission('fee_components', 'edit', $userId);
+    $data['canDelete'] = $this->masterPermissionService->hasPermission('fee_components', 'delete', $userId);
+
     $db = \Config\Database::connect();
     $current_and_next_year = $_SESSION['session_year'];
     $data['active_tab'] = "fee_components";
@@ -540,6 +610,13 @@ public function delete_fee_components($id){
         }
 }
 public function fee_assign_to_program(){
+    if ($denied = $this->checkMasterPermission('fee_assign_to_program')) {
+        return $denied;
+    }
+
+    $userId = session()->get('adminloggedid');
+    $data['canAdd'] = $this->masterPermissionService->hasPermission('fee_assign_to_program', 'add', $userId);
+
     $db = \Config\Database::connect();
     $current_and_next_year = $_SESSION['session_year'];
     $data['active_tab'] = "fee_components";
@@ -584,6 +661,14 @@ public function delete_fee_assign_to_program_list($fee_assign_id){
         }
 }
 public function fee_assign_to_program_list(){
+    if ($denied = $this->checkMasterPermission('fee_assign_to_program_list')) {
+        return $denied;
+    }
+
+    $userId = session()->get('adminloggedid');
+    $data['canEdit'] = $this->masterPermissionService->hasPermission('fee_assign_to_program_list', 'edit', $userId);
+    $data['canDelete'] = $this->masterPermissionService->hasPermission('fee_assign_to_program_list', 'delete', $userId);
+
      $data['active_tab'] = "fee_assign_to_program_list";
      $data['no_fee_assign_to_program_list'] = "no";
     return view('masters/fee_assign_to_program_list',$data);
@@ -821,6 +906,8 @@ public function delete_deduction($deduction_id){
         }
 	}
 	public function last_school_attended_name(){
+
+
 	    $school_name = $this->request->getVar('school_name');
 	    $db = \Config\Database::connect();
         $query=$db->query("INSERT INTO `last_school_attended`(`school_name`) VALUES ('$school_name')");

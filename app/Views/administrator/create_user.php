@@ -318,9 +318,11 @@ if (($module['module_key'] ?? '') === 'fees_report') {
                   <?php endforeach; ?>
 
                   <div class="mt-3">
-                      <button type="submit" class="btn btn-success">
-                          Create User
-                      </button>
+                      <?php if ($canAddUser): ?>
+                          <button type="submit" class="btn btn-success">
+                              Create User
+                          </button>
+                      <?php endif; ?>
 
                       <a href="<?= base_url('create_user') ?>"
                         class="btn btn-danger">
@@ -393,24 +395,28 @@ if (($module['module_key'] ?? '') === 'fees_report') {
                                       <td><?= esc($user['address'] ?? '') ?></td>
 
                                     <td>
-      <a href="<?= base_url('edit_user/' . $user['user_id']) ?>"
-        class="btn btn-sm btn-primary">
-          <i class="fa fa-edit"></i> Edit
-      </a>
+                                          <?php if ($canEditUser): ?>
+                                              <a href="<?= base_url('edit_user/' . $user['user_id']) ?>"
+                                                 class="btn btn-sm btn-primary">
+                                                  <i class="fa fa-edit"></i> Edit
+                                              </a>
+                                          <?php endif; ?>
 
-  <form action="<?= base_url('delete_user/' . $user['user_id']) ?>"
-        method="post"
-        style="display:inline;"
-        onsubmit="return confirm('Are you sure you want to delete this user?');">
+                                          <?php if ($canDeleteUser): ?>
+                                              <form action="<?= base_url('delete_user/' . $user['user_id']) ?>"
+                                                    method="post"
+                                                    style="display:inline;"
+                                                    onsubmit="return confirm('Are you sure you want to delete this user?');">
 
-      <?= csrf_field() ?>
+                                                  <?= csrf_field() ?>
 
-      <button type="submit" class="btn btn-sm btn-danger">
-          Delete
-      </button>
+                                                  <button type="submit" class="btn btn-sm btn-danger">
+                                                      Delete
+                                                  </button>
 
-  </form>
-  </td>
+                                              </form>
+                                          <?php endif; ?>
+                                      </td>
                                   </tr>
                               <?php endforeach; ?>
 

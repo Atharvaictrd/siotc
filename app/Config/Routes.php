@@ -46,13 +46,10 @@ use CodeIgniter\Router\RouteCollection;
     $routes->match(['get','post'],'/enquiry_reference', 'EnquiryController::enquiry_reference', ['as' => 'enquiry_reference']);
     $routes->get('/bulk_sms', 'EnquiryController::bulk_sms', ['as' => 'bulk_sms']);
     $routes->match(['get','post'],'/create_user', 'Admin::create_user', [
-        'as' => 'create_user',
-        'filter' => ['isAdminLoggedin', 'isSuperAdmin']
+        'as' => 'create_user'
     ]);
     $routes->match(['get','post'], '/update_password', 'Admin::update_password', ['as' => 'update_password']);
-    $routes->post('/save_user', 'Admin::save_user', [
-        'filter' => ['isAdminLoggedin', 'isSuperAdmin']
-    ]);
+    $routes->post('/save_user', 'Admin::save_user');
     $routes->get('/permission_panel', 'Admin::permission_panel', ['as' => 'permission_panel']);
     $routes->get('/permission-panel', 'Admin::permission_panel1', ['as' => 'permission-panel']);
     // $routes->get('/edit_user/(:num)', 'UserController::edit_user/$1');
@@ -338,18 +335,15 @@ use CodeIgniter\Router\RouteCollection;
     $routes->match(['get','post'],'/delete_management/(:num)', 'DeleteController::delete_management/$1');
 
     //new routes
-$routes->group('', ['filter' => ['isAdminLoggedin', 'isSuperAdmin']], function ($routes) {
+$routes->group('', function ($routes) {
 $routes->get('/create_role', 'Admin::create_role');
 $routes->post('/save_role', 'Admin::save_role');
 $routes->post('/save-role-permissions', 'Admin::save_role_permissions');
-$routes->post('save_user', 'Admin::save_user');
 $routes->get('get_role_permissions', 'Admin::get_role_permissions');
 $routes->get('edit_user/(:num)', 'Admin::edit_user/$1');
 $routes->get('manage_user_permissions/(:num)', 'Admin::manage_user_permissions/$1');
 $routes->post('update_user/(:num)', 'Admin::update_user/$1');
 $routes->post('update_user_permissions/(:num)', 'Admin::update_user_permissions/$1');
-$routes->post('delete_user/(:num)', 'Admin::delete_user/$1');
-$routes->post('update_user/(:num)', 'Admin::update_user/$1');
 $routes->post('delete_user/(:num)', 'Admin::delete_user/$1');
 $routes->get('create_menu', 'Admin::create_menu');
 $routes->post('save_module_menu', 'Admin::save_module_menu');

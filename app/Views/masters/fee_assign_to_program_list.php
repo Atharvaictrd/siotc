@@ -86,6 +86,7 @@ if(isset($_POST['search'])){
 <?php
 $db = \Config\Database::connect();
 $class_query = $db->query("SELECT * FROM class");
+$category_query = $db->query("SELECT * FROM student_category ORDER BY category_id ASC");
 ?>
 <select class="form-control" name="class">
     <option value="">--Program--</option>
@@ -130,10 +131,14 @@ foreach ($class_query->getResult() as $row) {
 <label class="col-lg-1 col-form-label form-label" for="Category">Category: </label>
 <div class="col-lg-2">
 <select name="category" id="category" class="form-control" >
-       
-            <option value="<?php echo $c2;?>" selected><?php echo $c2;?></option>
-         
-            </select>
+    <option value="">Select Category</option>
+    <?php foreach ($category_query->getResult() as $category_row): ?>
+        <option value="<?= esc($category_row->category); ?>"
+            <?= (($_POST['category'] ?? '') === $category_row->category) ? 'selected' : ''; ?>>
+            <?= esc($category_row->category); ?>
+        </option>
+    <?php endforeach; ?>
+</select>
 </div>
 <label class="col-lg-1 col-form-label form-label mt-4" for="reference_name">Session :  </label>
 <div class="col-lg-2 mt-4">
@@ -215,16 +220,20 @@ $count++;
 						
 						<tr>
 						    <td align="center">
+            <?php if ($canEdit): ?>
 			<a title="Edit" href="<?=base_url();?>masters/edit_fee_program_list/<?=$row->fee_assign_id;?>" style="margin-right: 5px">
               <span class="fa fa-edit fw-fa" style="font-size: 1rem;color: #00acac;"></span>
               </a>
-             
+            <?php endif; ?>
+            <?php if ($canDelete): ?>
               <a title="Remove" href="<?=base_url();?>masters/delete_fee_assign_to_program_list/<?=$row->fee_assign_id;?>"  
               onclick="if (confirm('Are you sure You want to delete.?')){return true;}else{event.stopPropagation(); event.preventDefault();};" 
               >
               <span class="fa fa-trash fw-fa" style="    font-size: 1rem;
     color: red;"></span>
-              </a></td>
+              </a>
+            <?php endif; ?>
+              </td>
 						    <td align="center"><span class="style5" ><?php echo $count;?></span></td>
 							<td  align="center"><?=$row->class;?></td>
 							<td  align="center"><?=$row->sem;?></td>

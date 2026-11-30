@@ -59,7 +59,9 @@
 <div class="form-group row">
 <label class="col-lg-4 col-form-label form-label">&nbsp;</label>
 <div class="col-lg-8">
+<?php if ($canAdd): ?>
 <button type="submit" class="btn btn-primary">Insert</button>
+<?php endif; ?>
 </div>
 </div>
 </form>
@@ -108,15 +110,18 @@
         <td><?=$sn++;?></td>
         <td><?=$row->category;?></td>
         <td>
+            <?php if ($canEdit): ?>
             <a title="Edit" href="<?=base_url();?>masters/edit_student_category/<?=$row->category_id;?>" style="margin-right: 5px;">
               <span class="fa fa-edit fw-fa text-success"></span>
               </a>
-             
+            <?php endif; ?>
+            <?php if ($canDelete): ?>
               <a title="Remove" href="<?=base_url();?>masters/delete_student_category/<?=$row->category_id;?>"  
               onclick="if (confirm('Are you sure You want to delete.?')){return true;}else{event.stopPropagation(); event.preventDefault();};" 
               >
               <img src="<?=base_url();?>public/record_drop.png" height="12" width="12">
               </a>
+            <?php endif; ?>
         </td>
         </tr>
         <?php

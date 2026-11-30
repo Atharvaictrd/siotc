@@ -11,6 +11,7 @@
     <?php
     $db  = \Config\Database::connect();
     $category_res = $db->query("SELECT * FROM student_category");
+    $error = [];
     if(isset($_POST['insert'])){
     	if(($_POST['class'] ?? '') ==''){
     			$error[] = 'Please Select Class.';
@@ -79,7 +80,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
             <?php endif; ?>
-            <?php if($error): ?>
+            <?php if(!empty($error)): ?>
             <div class="alert alert-danger alert-dismissible fade show" role="alert">
                 <?php
                 foreach($error as $key => $val){
@@ -213,7 +214,9 @@
                             <div class="form-group row">
                                 <label class="col-lg-4 col-form-label form-label">&nbsp;</label>
                                 <div class="col-lg-8">
+                                    <?php if ($canAdd): ?>
                                     <button type="submit" class="btn btn-primary" name="insert">Insert</button>
+                                    <?php endif; ?>
                                     <button type="reset" class="btn btn-danger">Cancel</button>
                                 </div>
                             </div>

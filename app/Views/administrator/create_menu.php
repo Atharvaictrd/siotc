@@ -81,9 +81,11 @@
 
                     </div>
 
-                    <button type="submit" class="btn btn-primary">
-                        Create Menu
-                    </button>
+                    <?php if ($canAddMenu): ?>
+                        <button type="submit" class="btn btn-primary">
+                            Create Menu
+                        </button>
+                    <?php endif; ?>
 
                 </form>
 
@@ -173,21 +175,25 @@
                                     <td><?= esc($module['sort_order']) ?></td>
 
                                     <td>
-                                        <a href="<?= base_url('edit_module_menu/' . $module['module_id']) ?>"
-                                           class="btn btn-sm btn-primary">
-                                            <i class="fa fa-edit"></i> Edit
-                                        </a>
+                                        <?php if ($canEditMenu): ?>
+                                            <a href="<?= base_url('edit_module_menu/' . $module['module_id']) ?>"
+                                               class="btn btn-sm btn-primary">
+                                                <i class="fa fa-edit"></i> Edit
+                                            </a>
+                                        <?php endif; ?>
 
-                                        <form action="<?= base_url('delete_module_menu/' . $module['module_id']) ?>"
-                                              method="post"
-                                              style="display:inline"
-                                              onsubmit="return confirm('Are you sure you want to delete this menu?')">
-                                            <?= csrf_field() ?>
-                                            <button type="submit"
-                                                    class="btn btn-sm btn-danger">
-                                                <i class="fa fa-trash"></i>
-                                            </button>
-                                        </form>
+                                        <?php if ($canDeleteMenu): ?>
+                                            <form action="<?= base_url('delete_module_menu/' . $module['module_id']) ?>"
+                                                  method="post"
+                                                  style="display:inline"
+                                                  onsubmit="return confirm('Are you sure you want to delete this menu?')">
+                                                <?= csrf_field() ?>
+                                                <button type="submit"
+                                                        class="btn btn-sm btn-danger">
+                                                    <i class="fa fa-trash"></i>
+                                                </button>
+                                            </form>
+                                        <?php endif; ?>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -278,23 +284,27 @@
                             </td>
 
                             <td>
-                                <a href="<?= base_url('edit_custom_menu/' . $menu['menu_id']) ?>"
-                                   class="btn btn-sm btn-info">
-                                    Edit
-                                </a>
+                                <?php if ($canEditMenu): ?>
+                                    <a href="<?= base_url('edit_custom_menu/' . $menu['menu_id']) ?>"
+                                       class="btn btn-sm btn-info">
+                                        Edit
+                                    </a>
+                                <?php endif; ?>
 
-                                <form action="<?= base_url('delete_custom_menu/' . $menu['menu_id']) ?>"
-                                      method="post"
-                                      style="display:inline;"
-                                      onsubmit="return confirm('Delete this menu and its submenus?')">
+                                <?php if ($canDeleteMenu): ?>
+                                    <form action="<?= base_url('delete_custom_menu/' . $menu['menu_id']) ?>"
+                                          method="post"
+                                          style="display:inline;"
+                                          onsubmit="return confirm('Delete this menu and its submenus?')">
 
-                                    <?= csrf_field() ?>
+                                        <?= csrf_field() ?>
 
-                                    <button type="submit" class="btn btn-sm btn-danger">
-                                        Delete
-                                    </button>
+                                        <button type="submit" class="btn btn-sm btn-danger">
+                                            Delete
+                                        </button>
 
-                                </form>
+                                    </form>
+                                <?php endif; ?>
                             </td>
                         </tr>
 

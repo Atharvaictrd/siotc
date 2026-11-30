@@ -35,6 +35,19 @@ class ModuleViewPermissionFilter implements FilterInterface
         'fees_report/change_fee_structure' => ['change_student_fees_structure', 'add'],
         'save_new_keyword' => ['master', 'add'],
         'fees_report/scholarship/togglestatus' => ['scholarship_section', 'edit'],
+        'save_user' => ['create_user', 'add'],
+        'edit_user' => ['create_user', 'edit'],
+        'manage_user_permissions' => ['create_user', 'edit'],
+        'update_user' => ['create_user', 'edit'],
+        'update_user_permissions' => ['create_user', 'edit'],
+        'delete_user' => ['create_user', 'delete'],
+        'get_role_permissions' => ['create_user', 'view'],
+        'save_role' => ['roles_permissions', 'add'],
+        'save-role-permissions' => ['roles_permissions', 'edit'],
+        'save_module_menu' => ['create_menu', 'add'],
+        'edit_module_menu' => ['create_menu', 'edit'],
+        'update_module_menu' => ['create_menu', 'edit'],
+        'delete_custom_menu' => ['create_menu', 'delete'],
     ];
 
     public function before(RequestInterface $request, $arguments = null)

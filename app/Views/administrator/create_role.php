@@ -38,9 +38,11 @@
                                required>
                     </div>
 
-                    <button type="submit" class="btn btn-success">
-                        Create Role
-                    </button>
+                    <?php if ($canAddRole): ?>
+                        <button type="submit" class="btn btn-success">
+                            Create Role
+                        </button>
+                    <?php endif; ?>
 
                     <button type="reset" class="btn btn-danger">
                         Reset
@@ -88,17 +90,19 @@
                         <input type="hidden" name="role_id"
                                value="<?= esc($selectedRole) ?>">
 
-                        <div class="mb-3">
-                            <button type="button" class="btn btn-primary btn-sm"
-                                    onclick="setAllPermissions(true)">
-                                Select All
-                            </button>
+                        <?php if ($canEditRole): ?>
+                            <div class="mb-3">
+                                <button type="button" class="btn btn-primary btn-sm"
+                                        onclick="setAllPermissions(true)">
+                                    Select All
+                                </button>
 
-                            <button type="button" class="btn btn-default btn-sm"
-                                    onclick="setAllPermissions(false)">
-                                Clear All
-                            </button>
-                        </div>
+                                <button type="button" class="btn btn-default btn-sm"
+                                        onclick="setAllPermissions(false)">
+                                    Clear All
+                                </button>
+                            </div>
+                        <?php endif; ?>
 
                         <?php
                         $groupedModules = [];
@@ -185,9 +189,11 @@
 
                         <?php endforeach; ?>
 
-                        <button type="submit" class="btn btn-success">
-                            Save Permissions
-                        </button>
+                        <?php if ($canEditRole): ?>
+                            <button type="submit" class="btn btn-success">
+                                Save Permissions
+                            </button>
+                        <?php endif; ?>
 
                     </form>
 
@@ -247,10 +253,12 @@
                                         </td>
 
                                         <td>
-                                            <a href="<?= base_url('create_role?role_id=' . $role['role_id']) ?>"
-                                               class="btn btn-primary btn-sm">
-                                                <i class="fa fa-edit"></i> Edit
-                                            </a>
+                                            <?php if ($canEditRole): ?>
+                                                <a href="<?= base_url('create_role?role_id=' . $role['role_id']) ?>"
+                                                   class="btn btn-primary btn-sm">
+                                                    <i class="fa fa-edit"></i> Edit
+                                                </a>
+                                            <?php endif; ?>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>

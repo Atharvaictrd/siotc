@@ -195,14 +195,6 @@
 
                 foreach ($modules as $module) {
 
-                    // User Management is reserved for Super Admin.
-                    if (in_array(
-                        strtolower(trim($module['module_name'])),
-                        ['user management', 'roles & permissions', 'create user']
-                    )) {
-                        continue;
-                    }
-
                     $groupName = !empty($module['parent_name'])
                         ? $module['parent_name']
                         : 'Other Modules';

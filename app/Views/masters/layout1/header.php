@@ -1,4 +1,10 @@
+<?php
 
+$permission = new \App\Libraries\PermissionService();
+
+$userId = session()->get('adminloggedid');
+
+?>
 <!DOCTYPE html>
 <html lang="en">
 
@@ -204,6 +210,7 @@ Masters | Dashboard
 </a>
 </div>
 
+<?php if ($permission->hasPermission('last_school_attended', 'view', $userId)): ?>
 <div class="menu-item <?= (current_url() == base_url('masters/last_school_attended')) ? 'active' : ''; ?>">
 <a href="<?=base_url();?>masters/last_school_attended" class="menu-link">
 <div class="menu-icon">
@@ -211,7 +218,9 @@ Masters | Dashboard
 <div class="menu-text">Last School Attended</div>
 </a>
 </div>
+<?php endif; ?>
 
+<?php if ($permission->hasPermission('reference_details', 'view', $userId)): ?>
 <div class="menu-item <?= (current_url() == base_url('masters/reference_details')) ? 'active' : ''; ?>">
 <a href="<?=base_url();?>masters/reference_details" class="menu-link">
 <div class="menu-icon">
@@ -219,7 +228,9 @@ Masters | Dashboard
 <div class="menu-text">Reference Details</div>
 </a>
 </div>
+<?php endif; ?>
 
+<?php if ($permission->hasPermission('master_program', 'view', $userId)): ?>
 <div class="menu-item  <?= (current_url() == base_url('masters/class')) ? 'active' : ''; ?>">
 <a href="<?=base_url();?>masters/class" class="menu-link">
 <div class="menu-icon">
@@ -227,6 +238,8 @@ Masters | Dashboard
 <div class="menu-text">Program</div>
 </a>
 </div>
+<?php endif; ?>
+<?php if ($permission->hasPermission('program_semester', 'view', $userId)): ?>
 <div class="menu-item  <?= (current_url() == base_url('masters/sem')) ? 'active' : ''; ?>">
 <a href="<?=base_url();?>masters/sem" class="menu-link">
 <div class="menu-icon">
@@ -234,6 +247,7 @@ Masters | Dashboard
 <div class="menu-text">Program Semister</div>
 </a>
 </div>
+<?php endif; ?>
 <!--<div class="menu-item  <?= (current_url() == base_url('masters/section')) ? 'active' : ''; ?>">-->
 <!--<a href="<?=base_url();?>masters/section" class="menu-link">-->
 <!--<div class="menu-icon">-->
@@ -293,6 +307,7 @@ Masters | Dashboard
 <!--<div class="menu-text">Subjects List</div>-->
 <!--</a>-->
 <!--</div>-->
+<?php if ($permission->hasPermission('student_category', 'view', $userId)): ?>
 <div class="menu-item  <?= (current_url() == base_url('masters/student_category')) ? 'active' : ''; ?>">
 <a href="<?=base_url();?>masters/student_category" class="menu-link">
 <div class="menu-icon">
@@ -300,6 +315,7 @@ Masters | Dashboard
 <div class="menu-text">Student Category</div>
 </a>
 </div>
+<?php endif; ?>
 <!--<div class="menu-item  <?= (current_url() == base_url('masters/add_prospectus')) ? 'active' : ''; ?>">-->
 <!--<a href="<?=base_url();?>masters/add_prospectus" class="menu-link">-->
 <!--<div class="menu-icon">-->
@@ -314,6 +330,7 @@ Masters | Dashboard
 <!--<div class="menu-text">Prospectus List</div>-->
 <!--</a>-->
 <!--</div>-->
+<?php if ($permission->hasPermission('fee_components', 'view', $userId)): ?>
 <div class="menu-item  <?= (current_url() == base_url('masters/fee_components')) ? 'active' : ''; ?> 
 <?= (current_url() == base_url('masters/search_fee_components')) ? 'active' : ''; ?>">
 <a href="<?=base_url();?>masters/fee_components" class="menu-link">
@@ -322,6 +339,8 @@ Masters | Dashboard
 <div class="menu-text">Fee Components</div>
 </a>
 </div>
+<?php endif; ?>
+<?php if ($permission->hasPermission('fee_assign_to_program', 'view', $userId)): ?>
 <div class="menu-item  <?= (current_url() == base_url('masters/fee_assign_to_program')) ? 'active' : ''; ?>">
 <a href="<?=base_url();?>masters/fee_assign_to_program" class="menu-link">
 <div class="menu-icon">
@@ -329,6 +348,8 @@ Masters | Dashboard
 <div class="menu-text">Fee Assign to Program</div>
 </a>
 </div>
+<?php endif; ?>
+<?php if ($permission->hasPermission('fee_assign_to_program_list', 'view', $userId)): ?>
 <div class="menu-item  <?= (current_url() == base_url('masters/fee_assign_to_program_list')) ? 'active' : ''; ?>
 <?= (current_url() == base_url('masters/search_fee_assign_to_program_list')) ? 'active' : ''; ?>">
 <a href="<?=base_url();?>masters/fee_assign_to_program_list" class="menu-link">
@@ -337,6 +358,7 @@ Masters | Dashboard
 <div class="menu-text">Fee Assign to Program List</div>
 </a>
 </div>
+<?php endif; ?>
 <!--<div class="menu-item  <?= (current_url() == base_url('masters/designation_add')) ? 'active' : ''; ?>">-->
 <!--<a href="<?=base_url();?>masters/designation_add" class="menu-link">-->
 <!--<div class="menu-icon">-->
