@@ -57,6 +57,8 @@ $a=0;
  $query=$db->query("INSERT INTO fees_collection(student_admission_id, reg_no, date,amount_type,ip,user_id,sem,upi_amount,upi_id,upi_name,upi_date,doe) VALUES ('$student_admission_id', '$reg_no', '$date','$amount_type','$ip','$username','$sem','$upi_amount','$upi_id','$upi_name','$upi_date','$d1')");
 $ins_id= $db->insertID();
 
+    $feeDetailsLog = [];
+    $relatedInsertsSucceeded = true;
 	foreach($data as $key=>$value){
 list($s,$cId) = explode('_',$key);
 if($s=='feeAmount'){
@@ -68,6 +70,14 @@ $check_data = $check_data+$value;
  
  
  $query1=$db->query("INSERT INTO fees_collection_detail(fee_id, student_admission_id,reg_no, date,fee_component_id,amount,session_year,sem) VALUES ('$ins_id','$student_admission_id', '$reg_no', '$date','$cId','$value','$session','$sem')");
+if (!$query1) {
+    $relatedInsertsSucceeded = false;
+} else {
+    $feeDetailsLog[] = [
+        'fee_component_id' => $cId,
+        'amount' => $value
+    ];
+}
 $a = $a+$value;	
 }
 }
@@ -76,6 +86,9 @@ if(!empty($late_fees)){
     
  $sqlLateFees = $db->query("INSERT INTO late_fees_collection (student_admission_id, reg_no, amount, ip, user_id) 
 VALUES ('$student_admission_id','$reg_no','$late_fees','$ip','$username')");  
+ if (!$sqlLateFees) {
+     $relatedInsertsSucceeded = false;
+ }
 
 $late_id= $db->insertID();
 	$_SESSION['late']['id']=$late_id;
@@ -93,6 +106,9 @@ if(!empty($cheque_amount)){
     $state=$this->request->getVar('state');
     $payable_to=$this->request->getVar('payable_to');
  $check=$db->query("INSERT INTO `fee_cheque_detail`( `fee_id`, `cheque_amount`, `cheque_no`, `cheque_date`, `bank_name`, `branch_name`, `city`, `state`, `payable_to`) VALUES ('$ins_id','$cheque_amount','$cheque_no','$cheque_date','$bank_name','$branch_name','$city','$state','$payable_to')");
+    if (!$check) {
+        $relatedInsertsSucceeded = false;
+    }
     
 }
 
@@ -107,9 +123,36 @@ if(!empty($demand_draft_amount)){
     $d_payable_to=$this->request->getVar('d_payable_to');
    
  $dd=$db->query("INSERT INTO `fee_demand_draft_detail`( `fee_id`, `demand_draft_amount`, `DD_no`, `DD_date`, `bank_name`, `branch_name`, `city`, `state`, `payable_to`) VALUES ('$ins_id','$demand_draft_amount','$DD_no','$DD_date','$dd_bank_name','$dd_branch_name','$d_city','$d_state','$d_payable_to')");
+    if (!$dd) {
+        $relatedInsertsSucceeded = false;
+    }
 }
 $insert1=$db->query("INSERT INTO `cashbook`(`head`, `vch_type`, `vch_no`, `debit`, `credit`, `insert_by`, `date_of_entry`, `ip`) VALUES ('Fees: Registration / Admission','Receipt','$ins_id','0','$a','$username','$date','$ip')");
 if(!empty($ins_id)){
+    if ($query && $relatedInsertsSucceeded && $insert1) {
+        activity_log(
+            'Fees',
+            'CREATE',
+            'Student fee payment recorded',
+            (int) $ins_id,
+            null,
+            [
+                'fee_id' => (int) $ins_id,
+                'student_admission_id' => (int) $student_admission_id,
+                'reg_no' => $reg_no,
+                'date' => $date,
+                'amount_type' => $amount_type,
+                'session' => $session,
+                'semister' => $sem,
+                'fee_details' => $feeDetailsLog,
+                'total_amount' => $a,
+                'late_fee_amount' => !empty($late_fees) ? $late_fees : null,
+                'upi_amount' => $upi_amount,
+                'cheque_amount' => !empty($cheque_amount) ? $cheque_amount : null,
+                'demand_draft_amount' => !empty($demand_draft_amount) ? $demand_draft_amount : null
+            ]
+        );
+    }
    	$_SESSION['fees']['fees_id']=$ins_id;
 return redirect()->to(base_url(route_to('fees_fees')) )->with('success', 'Data Inserted Successfully');
 		}else{
@@ -261,6 +304,27 @@ if(!empty($reg_no)){
 	    
 	    $insert1=$db->query("INSERT INTO `cashbook`(`head`, `vch_type`, `vch_no`, `debit`, `credit`, `insert_by`, `date_of_entry`, `ip`) VALUES ('Fees: Stationary / Uniform','Receipt','$ins_id','0','$c_amount','$username','$date','$ip')");
 	    if(!empty($ins_id)){
+        if ($insert && $insert1) {
+            activity_log(
+                'Other Fees',
+                'CREATE',
+                'Other fee payment recorded',
+                (int) $ins_id,
+                null,
+                [
+                    'fee_id' => (int) $ins_id,
+                    'student_admission_id' => (int) $student_admission_id,
+                    'reg_no' => $reg_no,
+                    'session' => $session,
+                    'class' => $data6['user']['class'],
+                    'fee_name' => $c_name,
+                    'amount' => $c_amount,
+                    'paid_type' => $amount_type,
+                    'date' => $date,
+                    'cheque_amount' => !empty($cheque_amount) ? $cheque_amount : null
+                ]
+            );
+        }
    	$_SESSION['other']['fees_id']=$ins_id;
 return redirect()->to(base_url(route_to('collect_other_fee')) )->with('success', 'Data Inserted Successfully');
 		}else{
@@ -342,6 +406,24 @@ if(!empty($reg_no)){
 	     	$data6['user'] = $AdmissionModel->where('reg_no', $reg_no)->first();
 	    				$insert1=$db->query("insert into  management_consession (reg_no, student_admission_id, class, semister, category, session_year, consession_amount, actual_fees, balance_amount) values ( '".$data6['user']['reg_no']."', '".$data6['user']['student_admission_id']."',  '".$data6['user']['class']."', '".$data6['user']['semister']."', '".$data6['user']['category']."', '".$data6['user']['session_year']."','".$fees_collection."','".$actual_fees."', $bal) ");
  if($insert1){
+    activity_log(
+        'Fee Concession',
+        'CREATE',
+        'Management fee concession created',
+        (int) $db->insertID() ?: null,
+        null,
+        [
+            'reg_no' => $data6['user']['reg_no'],
+            'student_admission_id' => (int) $data6['user']['student_admission_id'],
+            'class' => $data6['user']['class'],
+            'semister' => $data6['user']['semister'],
+            'category' => $data6['user']['category'],
+            'session_year' => $data6['user']['session_year'],
+            'concession_amount' => $fees_collection,
+            'actual_fees' => $actual_fees,
+            'balance_amount' => $bal
+        ]
+    );
    	// $_SESSION['other']['fees_id']=$ins_id;
 return redirect()->to(base_url(route_to('fees_management')) )->with('success', 'Fees Consession made Successfully.');
 		}else{

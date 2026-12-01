@@ -107,8 +107,19 @@ if(($search !=' ')){
 	    $query=$this->db->query("INSERT INTO `adress_keywords`(`adress_key`) VALUES ('$add_address_key')");
         
         if (!$query) {
-            return  redirect()->back->with('fail', 'Failed to Add !.');
+            return  redirect()->back()->with('fail', 'Failed to Add !.');
         } else {
+            $recordId = (int) $this->db->insertID();
+            activity_log(
+                'Marketing',
+                'CREATE',
+                'New address keyword added',
+                $recordId > 0 ? $recordId : null,
+                null,
+                [
+                    'adress_key' => $add_address_key
+                ]
+            );
             return  redirect()->to('list_student_area')->with('success', 'Added successfully !.');
         }
 	}

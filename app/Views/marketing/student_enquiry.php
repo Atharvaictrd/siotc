@@ -354,19 +354,25 @@ ORDER BY enquiry_no DESC");
 // 	$class = $db->query("SELECT * FROM class WHERE class_id='".$fees_collection->class."' "); 
 //                                     // $query   = $builder->get(); 
 //                                     foreach ($class->getResult() as $class3) { }
-                            $class_ids = explode(',', $fees_collection->class);
-                                
-                            $class = $db->query(
-                            "SELECT class FROM class WHERE class_id IN (".implode(',', $class_ids).")"
-                            )->getResult();
-                            
-                            $program_names = [];
-                            
-                            foreach($class as $c){
-                                $program_names[] = $c->class;
-                            }
-                            
-                            $class3 = implode(', ', $program_names);
+$class_ids = array_filter(
+    explode(',', $fees_collection->class),
+    'is_numeric'
+);
+
+$program_names = [];
+
+if (!empty($class_ids)) {
+
+    $class = $db->query(
+        "SELECT class FROM class WHERE class_id IN (" . implode(',', $class_ids) . ")"
+    )->getResult();
+
+    foreach ($class as $c) {
+        $program_names[] = $c->class;
+    }
+}
+
+$class3 = implode(', ', $program_names);
 ?>
                             <tr bgcolor="<?php echo($count%2==0)?'#ffffff':'#ffffff';?>">
                               <td style="white-space:nowrap;">

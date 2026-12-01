@@ -35,6 +35,41 @@ class Marketing extends BaseController
         $prospect = new MarketingModel();
     
         if ($prospect->insert($data)) {
+            $insertedId = (int) $this->db->insertID();
+            $insertedEnquiry = $insertedId > 0 ? $prospect->find($insertedId) : null;
+            $logData = is_array($insertedEnquiry) ? $insertedEnquiry : $data;
+            $logFields = [
+                'enquiry_no',
+                'enquiry_date',
+                'gender',
+                'gender1',
+                'f_name',
+                'm_name',
+                'l_name',
+                'class',
+                'semister',
+                'session',
+                'last_school_attended',
+                'section',
+                'category',
+                'percentage',
+                'medium',
+                'admission_status',
+                'prospectus_status',
+            ];
+            $recordId = isset($logData['enquiry_no']) && is_numeric($logData['enquiry_no'])
+                ? (int) $logData['enquiry_no']
+                : null;
+
+            activity_log(
+                'Marketing',
+                'CREATE',
+                'New student enquiry created',
+                $recordId,
+                null,
+                array_intersect_key($logData, array_flip($logFields))
+            );
+
             return redirect()->to(base_url(route_to('student_enquiry')))
                 ->with('success', 'Data Inserted Successfully');
         } else {
@@ -70,7 +105,42 @@ class Marketing extends BaseController
     private function removeEnquiry($id, string $redirectPath)
     {
         $model = new MarketingModel();
-        $model->where('enquiry_no', $id)->delete();
+        $existingEnquiry = $model->where('enquiry_no', $id)->first();
+        $deleted = $model->where('enquiry_no', $id)->delete();
+
+        if ($deleted && is_array($existingEnquiry)) {
+            $logFields = [
+                'enquiry_no',
+                'enquiry_date',
+                'gender',
+                'gender1',
+                'f_name',
+                'm_name',
+                'l_name',
+                'class',
+                'semister',
+                'session',
+                'last_school_attended',
+                'section',
+                'category',
+                'percentage',
+                'medium',
+                'admission_status',
+                'prospectus_status',
+            ];
+            $recordId = isset($existingEnquiry['enquiry_no']) && is_numeric($existingEnquiry['enquiry_no'])
+                ? (int) $existingEnquiry['enquiry_no']
+                : null;
+
+            activity_log(
+                'Marketing',
+                'DELETE',
+                'Student enquiry deleted',
+                $recordId,
+                array_intersect_key($existingEnquiry, array_flip($logFields)),
+                null
+            );
+        }
 
         return redirect()->to(base_url($redirectPath))
             ->with('error', 'Deleted !!!');

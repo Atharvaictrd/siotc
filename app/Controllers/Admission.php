@@ -153,6 +153,26 @@ echo json_encode($data6);
     	    		        $result5 =$CertificateIssue->create($data1);
     	    		        $CertificateEnclosed= new CertificateEnclosed();
     	    		        $result6 =$CertificateEnclosed->create($data1);
+                        if (
+                            $result && $result12 && $query && $result1 && $result2
+                            && $result3 && $result4 && $result5 && $result6
+                        ) {
+                            activity_log(
+                                'Admission',
+                                'CREATE',
+                                'New student admission created',
+                                (int) $id,
+                                null,
+                                [
+                                    'student_admission_id' => (int) $id,
+                                    'program' => $data1['program'],
+                                    'class' => $data1['class'],
+                                    'semister' => $data1['semister'],
+                                    'session_year' => $data1['session_year'],
+                                    'joining_status' => $data1['joining_status']
+                                ]
+                            );
+                        }
     				    return redirect()->to(base_url(route_to('new_admission')) )->with('success', 'Data Inserted Successfully');
     		            }else{
         		            //Parent error
@@ -193,12 +213,31 @@ echo json_encode($data6);
 	    if($data6['user']['session_year']==$session){
 	        echo json_encode(1);
 	    }else{
+            $oldAdmissionData = [
+                'student_admission_id' => (int) $data6['user']['student_admission_id'],
+                'session_year' => $data6['user']['session_year'],
+                'joining_status' => $data6['user']['joining_status']
+            ];
 	    $username=$_SESSION['adminloggedname'];
 	    if ($result = $AdmissionModel->update($id,$data1)){
 	        $data1['student_admission_id']=$id;
 		    $AdmissionYear= new AdmissionYear();
 		    $result12 = $AdmissionYear->create($data1);
 		    $query=$this->db->query("INSERT INTO student_admission_fee(student_admission_id, fee_component_id,total_amount,date,session,insert_by,insert_date,insert_ip) VALUES ('$id', '$fee_com_id', '$total_amount','$d','$session','$username','$d','".$data1['insert_ip']."')");
+            if ($result12 && $query) {
+		        activity_log(
+		            'Admission',
+		            'UPDATE',
+		            'Existing student admission and session updated',
+		            (int) $id,
+		            $oldAdmissionData,
+		            [
+		                'student_admission_id' => (int) $id,
+		                'session_year' => $data1['session_year'],
+		                'joining_status' => $data1['joining_status']
+		            ]
+		        );
+            }
             echo json_encode(2);
 	    }
     }	
@@ -252,6 +291,19 @@ echo json_encode($data6);
         foreach($data4['source'] as $key4 => $value4):
             $student_image=$value4['student_image'];
         endforeach;
+        $oldStudentData = null;
+        if (!empty($data4['source'])) {
+            $oldStudent = $data4['source'][0];
+            $oldStudentData = [
+                'student_admission_id' => (int) $student_id,
+                'program' => $oldStudent['program'],
+                'class' => $oldStudent['class'],
+                'semister' => $oldStudent['semister'],
+                'session_year' => $oldStudent['session_year'],
+                'status' => $oldStudent['status'],
+                'active_status' => $oldStudent['active_status']
+            ];
+        }
         if($edit_image!=''){
             if ($edit_image->isValid() && $edit_image->getSize() > 0) {
                 // Upload new logo
@@ -270,7 +322,7 @@ echo json_encode($data6);
         `enrollment_no`='$enrollment_no',`program`='$program',`semister`='$semister',`last_school_attended`='$last_school_attended',
         `category`='$category',`date_of_birth`='$date_of_birth',`reg_no`='$reg_no',`session_year`='$session_year', `status`='$status',
         `class`='$program1',`exam_passed`='$exam_passed',`mscit`='$mscit',`sports`='$sports',`year_last_exam`='$year_last_exam',`roll_no`='$roll_no',
-        `masrks`='$masrks',`out_of`='$out_of',`result`='$result',`division`='$divison',`enrol_no_last_exam`='$enrol_no_last_exam',
+        `masrks`='$masrks',`out_of`='$out_of',`result`='$result',`division`='$division',`enrol_no_last_exam`='$enrol_no_last_exam',
         `university_last_exam`='$university_last_exam',`active_status`='$active_status',`modify_date`='$date',`modify_ip`='$ip',`updated_at`='$date',`student_image`='$new_image'
         WHERE student_admission_id ='$student_id'");
     
@@ -389,6 +441,7 @@ echo json_encode($data6);
         `eligibility_certificate`='$eligibility_certificate',`physical_certifucate`='$physical_certifucate',`other_certificates`='$other_certificates',`change_name`='$change_name',
         `domicile_certificate`='$domicile_certificate',`migration_certificate`='$migration_certificate'
         WHERE student_admission_id ='$student_id'");
+        $certificateEnclosedUpdate = $query5;
         
         // to student_certificate_issued table
         $bonafied = $this->request->getVar('bonafied');
@@ -401,8 +454,26 @@ echo json_encode($data6);
         WHERE student_admission_id ='$student_id'");
         
         if (!$query) {
-            return  redirect()->back->with('fail', 'Failed to Update !.');
+            return  redirect()->back()->with('fail', 'Failed to Update !.');
         } else {
+            if ($query2 && $query3 && $query4 && $certificateEnclosedUpdate && $query5 && $oldStudentData !== null) {
+                activity_log(
+                    'Admission',
+                    'UPDATE',
+                    'Student admission details updated',
+                    (int) $student_id,
+                    $oldStudentData,
+                    [
+                        'student_admission_id' => (int) $student_id,
+                        'program' => $program,
+                        'class' => $program1,
+                        'semister' => $semister,
+                        'session_year' => $session_year,
+                        'status' => $status,
+                        'active_status' => $active_status
+                    ]
+                );
+            }
             return  redirect()->to('student_admission_form/'.$student_id)->with('success', 'Student Details Updated successfully !.');
         }
     }

@@ -165,21 +165,23 @@ $s=count($source);
 									 $query3 = $db->query("SELECT * FROM class  WHERE class_id='".$row['class']."' "); 
 									// $query   = $builder->get(); 
 									
+								 $row3 = null;
 								 foreach ($query3->getResult() as $row3) {
     
 }
                                      $query8 = $db->query("SELECT * FROM last_school_attended WHERE s_id='".$row['last_school_attended']."' "); 
                                     // $query   = $builder->get(); 
                                     
+                                    $row8 = null;
                                     ?>
            <?php foreach ($query8->getResult() as $row8) {
 }
 ?>
-<td><?= $row3->class; ?></td>
+<td><?= $row3->class ?? ''; ?></td>
 <td><?= $row['semister']; ?> </td>
 <td><?= $row['contact_no']; ?></td>
 <td><?= $row['category']; ?></td>
-<td><?= $row8->school_name; ?> </td>
+<td><?= $row8->school_name ?? ''; ?> </td>
 <td><?= $row['reference_details']; ?></td>
 <td><?php if (!empty($canDeleteListStudentEnquiry)): ?><a title="Remove" href="<?= base_url('delete_list_student_enquiry/' . $row['enquiry_no']); ?>"
               onclick="if (confirm('Are you sure You want to delete.?')){return true;}else{event.stopPropagation(); event.preventDefault();};" 

@@ -78,9 +78,18 @@ class UserController extends BaseController
             //  AND $administrator==''){
             //     return  redirect()->to('edit_user/'.$user_id)->with('select_fail', 'Select atleast one permission !.');
             // }else{
-                
-                
-                 $query=$this->db->query("UPDATE `user` SET `usertype`='$usertype',`user_name`='$username', `password`='$password' WHERE user_id = '$user_id'");
+                $oldUser = $this->db->table('user')
+                    ->select('user_id, user_name, usertype')
+                    ->where('user_id', $user_id)
+                    ->get()
+                    ->getRowArray();
+                $oldPermissions = $this->db->table('user_perm')
+                    ->select('ADMISSION, FEES, SCHOLARSHIP, TIME_TABLE, EMPLOYEE_MANAGEMENT, STAFF_ATTENDANCE, SALARY, LEAVES, EVENT_PLANNER, LIBRARY, STOCK, ACCOUNT, EXAM, CERTIFICATES, USER_MANAGEMENT, ADMINISTRATOR')
+                    ->where('user_id', $user_id)
+                    ->get()
+                    ->getRowArray();
+
+                 $userUpdateQuery=$this->db->query("UPDATE `user` SET `usertype`='$usertype',`user_name`='$username', `password`='$password' WHERE user_id = '$user_id'");
                  
                 $last_enserted_id = $this->db->InsertID();
                  $query=$this->db->query("UPDATE `user_perm` SET `ADMISSION`='$admission',`FEES`='$fees',
@@ -90,6 +99,43 @@ class UserController extends BaseController
                 if (!$query) {
                     return  redirect()->back->with('fail', 'Failed to Add !.');
                 } else {
+                    if ($userUpdateQuery && $oldUser) {
+                        activity_log(
+                            'User Management',
+                            'UPDATE',
+                            'User account and permissions updated',
+                            (int) $user_id,
+                            [
+                                'user_id' => (int) $oldUser['user_id'],
+                                'user_name' => $oldUser['user_name'],
+                                'usertype' => $oldUser['usertype'],
+                                'permissions' => $oldPermissions
+                            ],
+                            [
+                                'user_id' => (int) $user_id,
+                                'user_name' => $username,
+                                'usertype' => $usertype,
+                                'permissions' => [
+                                    'ADMISSION' => $admission,
+                                    'FEES' => $fees,
+                                    'SCHOLARSHIP' => $scholarship,
+                                    'TIME_TABLE' => $time_table,
+                                    'EMPLOYEE_MANAGEMENT' => $employee_manage,
+                                    'STAFF_ATTENDANCE' => $staff_atten,
+                                    'SALARY' => $salary,
+                                    'LEAVES' => $leaves,
+                                    'EVENT_PLANNER' => $eve_planner,
+                                    'LIBRARY' => $library,
+                                    'STOCK' => $stock,
+                                    'ACCOUNT' => $amount,
+                                    'EXAM' => $exam,
+                                    'CERTIFICATES' => $certificates,
+                                    'USER_MANAGEMENT' => $user_manage,
+                                    'ADMINISTRATOR' => $administrator
+                                ]
+                            ]
+                        );
+                    }
                     return  redirect()->to('permission-panel')->with('success', 'User updated successfully !.');
                 }
             // }
@@ -98,12 +144,38 @@ class UserController extends BaseController
 	}
 	 public function delete_user($user_id){
 	     $db = \Config\Database::connect();
+        $oldUser = $db->table('user')
+            ->select('user_id, user_name, usertype')
+            ->where('user_id', $user_id)
+            ->get()
+            ->getRowArray();
+        $oldPermissions = $db->table('user_perm')
+            ->select('ADMISSION, FEES, SCHOLARSHIP, TIME_TABLE, EMPLOYEE_MANAGEMENT, STAFF_ATTENDANCE, SALARY, LEAVES, EVENT_PLANNER, LIBRARY, STOCK, ACCOUNT, EXAM, CERTIFICATES, USER_MANAGEMENT, ADMINISTRATOR')
+            ->where('user_id', $user_id)
+            ->get()
+            ->getRowArray();
         $query=$db->query("DELETE FROM `user` WHERE user_id = '$user_id'");
+        $userRowsDeleted = $db->affectedRows();
         $query1=$db->query("DELETE FROM `user_perm` WHERE user_id = '$user_id'");
         
         if (!$query) {
             return  redirect()->back->with('fail', 'Failed to Add !.');
         } else {
+            if ($query1 && $userRowsDeleted > 0 && $oldUser) {
+                activity_log(
+                    'User Management',
+                    'DELETE',
+                    'User account and permissions deleted',
+                    (int) $user_id,
+                    [
+                        'user_id' => (int) $oldUser['user_id'],
+                        'user_name' => $oldUser['user_name'],
+                        'usertype' => $oldUser['usertype'],
+                        'permissions' => $oldPermissions
+                    ],
+                    null
+                );
+            }
             return  redirect()->to('permission-panel')->with('success', 'Deleted successfully !.');
         }
 	 }

@@ -71,10 +71,27 @@ class Admin extends BaseController
             ->first();
 
         if ($row) {
+             $userRole = $this->db->table('user_roles ur')
+    ->select('r.role_name')
+    ->join('roles r', 'r.role_id = ur.role_id')
+    ->where('ur.user_id', $row['user_id'])
+    ->get()
+    ->getRowArray();
 
+session()->set('role_name', $userRole['role_name'] ?? 'Unknown'); 
             session()->set('adminloggedid', $row['user_id']);
             session()->set('adminloggedname', $row['user_name']);
             session()->set('session_year', $session1);
+
+                activity_log(
+        'Authentication',
+        'LOGIN',
+        'Admin logged in successfully',
+        (int) $row['user_id'],
+        null,
+        ['logged_in' => true]
+    );
+
 
             return redirect()->to(base_url(route_to('dashboard')));
         } else {
@@ -91,6 +108,17 @@ class Admin extends BaseController
     }
     public function logout()
     {
+
+     activity_log(
+        'Authentication',
+        'LOGOUT',
+        'Admin logged out successfully',
+        session()->get('adminloggedid') !== null
+            ? (int) session()->get('adminloggedid')
+            : null,
+        ['logged_in' => true],
+        ['logged_in' => false]
+    );
         //unset session for adminid logged in
         unset($_SESSION['adminloggedid']);
         unset($_SESSION['adminloggedname']);
@@ -551,16 +579,72 @@ public function prospectus()
         }
 
         $db = \Config\Database::connect();
-        $query = $db->query("DELETE FROM `student_admission_information` WHERE student_admission_id = '$student_admission_id'");
-        $db->query("DELETE FROM `student_parent_information` WHERE student_admission_id = '$student_admission_id'");
-        $db->query("DELETE FROM `student_personal_information` WHERE student_admission_id = '$student_admission_id'");
-        $db->query("DELETE FROM `student_contact_detail` WHERE student_admission_id = '$student_admission_id'");
-
-        if (!$query) {
-            return  redirect()->back->with('fail', 'Failed to Add !.');
-        } else {
-            return  redirect()->to('student_search')->with('success', 'Deleted successfully !.');
+        $student = $db->table('student_admission_information')
+            ->select('student_admission_id, first_name, middle_name, last_name, reg_no, enrollment_no, program, semister, category, active_status, scholarship_status')
+            ->where('student_admission_id', $student_admission_id)
+            ->get()
+            ->getRowArray();
+        if (!$student) {
+            return redirect()->to('student_search')
+                ->with('error', 'Student not found.');
         }
+
+        if ($db->transBegin() !== true) {
+            return redirect()->to('student_search')
+                ->with('error', 'Unable to start student deletion.');
+        }
+
+        try {
+            $studentDelete = $db->query("DELETE FROM `student_admission_information` WHERE student_admission_id = '$student_admission_id'");
+            $studentRowsDeleted = $db->affectedRows();
+            $parentDelete = $db->query("DELETE FROM `student_parent_information` WHERE student_admission_id = '$student_admission_id'");
+            $personalDelete = $db->query("DELETE FROM `student_personal_information` WHERE student_admission_id = '$student_admission_id'");
+            $contactDelete = $db->query("DELETE FROM `student_contact_detail` WHERE student_admission_id = '$student_admission_id'");
+
+            if (!$studentDelete || $studentRowsDeleted < 1 || !$parentDelete || !$personalDelete || !$contactDelete) {
+                throw new \RuntimeException('One or more student records could not be deleted.');
+            }
+
+            if ($db->transStatus() === false || $db->transCommit() !== true) {
+                throw new \RuntimeException('Student deletion transaction failed.');
+            }
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Delete Student Error: ' . $e->getMessage());
+
+            return redirect()->to('student_search')
+                ->with('error', 'Failed to delete student.');
+        }
+
+        $studentName = trim(implode(' ', array_filter([
+            $student['first_name'],
+            $student['middle_name'],
+            $student['last_name']
+        ])));
+
+        activity_log(
+            'Student Admission',
+            'DELETE',
+            'Student admission and related records deleted',
+            (int) $student_admission_id,
+            [
+                'student_admission_id' => (int) $student['student_admission_id'],
+                'student_name' => $studentName,
+                'first_name' => $student['first_name'],
+                'middle_name' => $student['middle_name'],
+                'last_name' => $student['last_name'],
+                'reg_no' => $student['reg_no'],
+                'enrollment_no' => $student['enrollment_no'],
+                'program' => $student['program'],
+                'semister' => $student['semister'],
+                'category' => $student['category'],
+                'active_status' => $student['active_status'],
+                'scholarship_status' => $student['scholarship_status']
+            ],
+            null
+        );
+
+        return redirect()->to('student_search')->with('success', 'Deleted successfully !.');
     }
     public function student_admission_form($student_admission_id)
     {
@@ -784,11 +868,93 @@ public function prospectus()
         // Step 3: Convert the updated fee data into a semicolon-separated string
         $updated_fee_str = implode(';', $updated_fee_data);
 
-        // Step 4: Update the fee component data in the database
-        $update = $db->query("UPDATE student_admission_fee SET fee_component_id = ? WHERE student_admission_id = ?", [$updated_fee_str, $student_admission_id]);
-        if ($update) {
-            return redirect()->to('fees_report/fees_structure')->with('success', 'Fees structure changed successfully');
+        if ($db->transBegin() !== true) {
+            return redirect()->back()
+                ->with('error', 'Unable to start fee structure update.');
         }
+
+        try {
+            $oldFeeStructures = $db->table('student_admission_fee')
+                ->select('student_add_fee_id, student_admission_id, fee_component_id, total_amount, date, session')
+                ->where('student_admission_id', $student_admission_id)
+                ->get()
+                ->getResultArray();
+            if ($oldFeeStructures === []) {
+                throw new \RuntimeException('Existing fee structure was not found.');
+            }
+
+            $update = $db->query("UPDATE student_admission_fee SET fee_component_id = ? WHERE student_admission_id = ?", [$updated_fee_str, $student_admission_id]);
+            if (!$update || $db->transStatus() === false) {
+                throw new \RuntimeException('Fee structure update failed.');
+            }
+
+            $savedFeeStructures = $db->table('student_admission_fee')
+                ->select('student_add_fee_id, student_admission_id, fee_component_id, total_amount, date, session')
+                ->where('student_admission_id', $student_admission_id)
+                ->get()
+                ->getResultArray();
+            if (count($savedFeeStructures) !== count($oldFeeStructures)) {
+                throw new \RuntimeException('Saved fee structures could not be verified.');
+            }
+
+            $savedFeeStructuresById = [];
+            foreach ($savedFeeStructures as $feeStructure) {
+                $savedFeeStructuresById[(int) $feeStructure['student_add_fee_id']] = $feeStructure;
+            }
+
+            foreach ($oldFeeStructures as $feeStructure) {
+                $feeId = (int) $feeStructure['student_add_fee_id'];
+                if (
+                    !isset($savedFeeStructuresById[$feeId])
+                    || $savedFeeStructuresById[$feeId]['fee_component_id'] !== $updated_fee_str
+                ) {
+                    throw new \RuntimeException('Saved fee structure does not match the requested update.');
+                }
+            }
+
+            if ($db->transStatus() === false || $db->transCommit() !== true) {
+                throw new \RuntimeException('Unable to commit fee structure update.');
+            }
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Update Fee Structure Error: ' . $e->getMessage());
+
+            return redirect()->back()
+                ->with('error', 'Failed to update fee structure.');
+        }
+
+        $oldFeeData = [];
+        $newFeeData = [];
+        foreach ($oldFeeStructures as $feeStructure) {
+            $oldFeeData[] = [
+                'student_add_fee_id' => (int) $feeStructure['student_add_fee_id'],
+                'student_admission_id' => (int) $feeStructure['student_admission_id'],
+                'fee_component_id' => $feeStructure['fee_component_id'],
+                'total_amount' => $feeStructure['total_amount'],
+                'date' => $feeStructure['date'],
+                'session' => $feeStructure['session']
+            ];
+            $savedFeeStructure = $savedFeeStructuresById[(int) $feeStructure['student_add_fee_id']];
+            $newFeeData[] = [
+                'student_add_fee_id' => (int) $savedFeeStructure['student_add_fee_id'],
+                'student_admission_id' => (int) $savedFeeStructure['student_admission_id'],
+                'fee_component_id' => $savedFeeStructure['fee_component_id'],
+                'total_amount' => $savedFeeStructure['total_amount'],
+                'date' => $savedFeeStructure['date'],
+                'session' => $savedFeeStructure['session']
+            ];
+        }
+
+        activity_log(
+            'Student Fees',
+            'UPDATE',
+            'Student fee structure changed',
+            (int) $student_admission_id,
+            ['fee_structures' => $oldFeeData],
+            ['fee_structures' => $newFeeData]
+        );
+
+        return redirect()->to('fees_report/fees_structure')->with('success', 'Fees structure changed successfully');
     }
     public function fees_report2()
     {
@@ -1178,6 +1344,18 @@ public function prospectus()
                 throw new \RuntimeException('User creation transaction failed.');
             }
 
+            activity_log(
+                'User Management',
+                'CREATE',
+                'User account created',
+                $userId,
+                null,
+                [
+                    'role_id' => (int) $roleId,
+                    'permission_ids' => $selectedIds
+                ]
+            );
+
             return redirect()->to('create_user')
                 ->with('success', 'User created successfully.');
         } catch (\Throwable $e) {
@@ -1222,11 +1400,27 @@ public function prospectus()
 
         $password = $this->request->getPost('password');
 
-        $this->db->table('user')
+        $oldUser = $this->db->table('user')
+            ->select('user_id')
+            ->where('user_id', $adminId)
+            ->get()
+            ->getRowArray();
+        $updated = $this->db->table('user')
             ->where('user_id', $adminId)
             ->update([
                 'password' =>  $password
             ]);
+
+        if ($updated && $oldUser) {
+            activity_log(
+                'Authentication',
+                'UPDATE',
+                'Admin password changed',
+                (int) $adminId,
+                null,
+                null
+            );
+        }
 
         return redirect()->to('forget_password')
             ->with('success', 'Password Changed successfully!');
@@ -1768,8 +1962,6 @@ public function prospectus()
         return view('acedemic/bus_fees_report');
     }
 
-
-
     public function forget_password()
     {
         return view('forget_password');
@@ -1798,7 +1990,17 @@ public function prospectus()
         }
 
         // 		//store in db
-        $Admission->update_row($id, $data1);
+        $statusUpdated = $Admission->update_row($id, $data1);
+        if ($statusUpdated) {
+            activity_log(
+                'Student Scholarship',
+                'STATUS CHANGE',
+                'Student scholarship status changed',
+                (int) $id,
+                ['scholarship_status' => (int) $data2['scholarship_status']],
+                ['scholarship_status' => (int) $data1['scholarship_status']]
+            );
+        }
         // 		echo json_encode($id);
     }
 
@@ -1903,11 +2105,35 @@ public function prospectus()
                 ->with('error', 'This role already exists.');
         }
 
-        $this->db->table('roles')->insert([
-            'role_name'   => $roleName,
-            'description' => '',
-            'status'      => 1
-        ]);
+        try {
+            $roleCreated = $this->db->table('roles')->insert([
+                'role_name'   => $roleName,
+                'description' => '',
+                'status'      => 1
+            ]);
+        } catch (\Throwable $e) {
+            log_message('error', 'Create Role Error: ' . $e->getMessage());
+
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Role could not be created.');
+        }
+
+        if (!$roleCreated) {
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Role could not be created.');
+        }
+
+        $roleId = (int) $this->db->insertID();
+        activity_log(
+            'Roles',
+            'CREATE',
+            'Role created',
+            $roleId > 0 ? $roleId : null,
+            null,
+            ['role_name' => $roleName, 'status' => 1]
+        );
 
         return redirect()->to(base_url('create_role'))
             ->with('success', 'Role created successfully!');
@@ -2001,6 +2227,16 @@ public function prospectus()
             }
         }
 
+        $oldPermissionRows = $this->db->table('role_permissions')
+            ->select('permission_id')
+            ->where('role_id', $roleId)
+            ->get()
+            ->getResultArray();
+        $oldPermissionIds = array_map(
+            'intval',
+            array_column($oldPermissionRows, 'permission_id')
+        );
+
         $transactionStarted = false;
         $saveStage = 'begin';
         try {
@@ -2084,6 +2320,15 @@ public function prospectus()
             if ($storedPermissionIds !== $expectedPermissionIds) {
                 throw new \RuntimeException('Saved permissions did not match the submitted permissions.');
             }
+
+            activity_log(
+                'Role Permissions',
+                'UPDATE',
+                'Role permissions updated',
+                $roleId,
+                ['permission_ids' => $oldPermissionIds],
+                ['permission_ids' => $storedPermissionIds]
+            );
 
             log_message(
                 'error',
@@ -2393,6 +2638,17 @@ public function prospectus()
                 ->with('error', 'User not found.');
         }
 
+        $oldUserRole = $this->db->table('user_roles')
+            ->select('r.role_id, r.role_name')
+            ->join('roles r', 'r.role_id = user_roles.role_id')
+            ->where('user_roles.user_id', $id)
+            ->get()
+            ->getRowArray();
+        $oldUserPermissions = $this->db->table('user_permissions')
+            ->select('permission_id, permission_status')
+            ->where('user_id', $id)
+            ->get()
+            ->getResultArray();
         // Form data
         $fullName = trim($this->request->getPost('full_name'));
         $email    = trim($this->request->getPost('email'));
@@ -2443,6 +2699,7 @@ public function prospectus()
                 ->with('error', 'Email already exists.');
         }
 
+        $newRole = null;
         if ($roleId !== null && $roleId !== '') {
             if (!is_scalar($roleId) || !ctype_digit((string) $roleId) || (int) $roleId < 1) {
                 return redirect()->back()
@@ -2462,6 +2719,8 @@ public function prospectus()
                     ->withInput()
                     ->with('error', 'Invalid role selected.');
             }
+
+            $newRole = $role;
         }
 
         // Prepare user data
@@ -2479,32 +2738,48 @@ public function prospectus()
             $updateData['password'] = $password;
         }
 
-        $this->db->transBegin();
+        if ($this->db->transBegin() !== true) {
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Unable to start user update.');
+        }
 
         try {
 
             // 1. Update user details
-            $this->db->table('user')
+            $userUpdated = $this->db->table('user')
                 ->where('user_id', $id)
                 ->update($updateData);
+            if ($userUpdated !== true) {
+                throw new \RuntimeException('User details could not be updated.');
+            }
 
             // 2. Update user role
-            $this->db->table('user_roles')
+            $rolesDeleted = $this->db->table('user_roles')
                 ->where('user_id', $id)
                 ->delete();
+            if ($rolesDeleted !== true) {
+                throw new \RuntimeException('Existing user role could not be removed.');
+            }
 
             if ($roleId !== null && $roleId !== '') {
-                $this->db->table('user_roles')->insert([
+                $roleInserted = $this->db->table('user_roles')->insert([
                     'user_id' => $id,
                     'role_id' => (int) $roleId
                 ]);
+                if ($roleInserted !== true) {
+                    throw new \RuntimeException('User role could not be assigned.');
+                }
             }
 
             if ($editableIds !== []) {
-                $this->db->table('user_permissions')
+                $permissionsDeleted = $this->db->table('user_permissions')
                     ->where('user_id', $id)
                     ->whereIn('permission_id', $editableIds)
                     ->delete();
+                if ($permissionsDeleted !== true) {
+                    throw new \RuntimeException('Existing user permissions could not be removed.');
+                }
             }
 
             $rolePermissionIds = [];
@@ -2540,12 +2815,10 @@ public function prospectus()
                 throw new \RuntimeException('Database update failed.');
             }
 
-            $this->db->transCommit();
-
-            return redirect()->to(base_url('create_user'))
-                ->with('success', 'User updated successfully.');
+            if ($this->db->transCommit() !== true) {
+                throw new \RuntimeException('Unable to commit user update.');
+            }
         } catch (\Throwable $e) {
-
             $this->db->transRollback();
 
             log_message('error', 'Update User Error: ' . $e->getMessage());
@@ -2554,12 +2827,46 @@ public function prospectus()
                 ->withInput()
                 ->with('error', 'Unable to update user.');
         }
+
+        activity_log(
+            'User Management',
+            'UPDATE',
+            'User account, role, and permissions updated',
+            (int) $id,
+            [
+                'user_id' => (int) $user['user_id'],
+                'full_name' => $user['full_name'] ?? null,
+                'user_name' => $user['user_name'] ?? null,
+                'email' => $user['email'] ?? null,
+                'role_id' => isset($oldUserRole['role_id']) ? (int) $oldUserRole['role_id'] : null,
+                'role_name' => $oldUserRole['role_name'] ?? null,
+                'mobile' => $user['mobile'] ?? null,
+'address' => $user['address'] ?? null,
+                'permission_overrides' => $oldUserPermissions
+            ],
+            [
+                'user_id' => (int) $id,
+                'full_name' => $fullName,
+                'user_name' => $fullName,
+                'email' => $email,
+                'role_id' => ($roleId !== null && $roleId !== '') ? (int) $roleId : null,
+                'role_name' => $newRole['role_name'] ?? null,
+                'permission_ids' => $selectedIds,
+                'mobile' => $mobile,
+'address' => $address,
+                'last_modify_date' => $updateData['last_modify_date']
+            ]
+        );
+
+        return redirect()->to(base_url('create_user'))
+            ->with('success', 'User updated successfully.');
     }
 
     public function delete_user($id)
     {
         // Get user
         $user = $this->db->table('user')
+            ->select('user_id, full_name, user_name, email')
             ->where('user_id', $id)
             ->get()
             ->getRowArray();
@@ -2584,35 +2891,45 @@ public function prospectus()
             }
         }
 
-        $this->db->transBegin();
+        if ($this->db->transBegin() !== true) {
+            return redirect()->to(base_url('create_user'))
+                ->with('error', 'Unable to start user deletion.');
+        }
 
         try {
 
             // Delete custom permissions
-            $this->db->table('user_permissions')
+            $permissionsDeleted = $this->db->table('user_permissions')
                 ->where('user_id', $id)
                 ->delete();
+            if ($permissionsDeleted !== true) {
+                throw new \RuntimeException('User permissions could not be deleted.');
+            }
 
             // Delete assigned roles
-            $this->db->table('user_roles')
+            $rolesDeleted = $this->db->table('user_roles')
                 ->where('user_id', $id)
                 ->delete();
+            if ($rolesDeleted !== true) {
+                throw new \RuntimeException('User roles could not be deleted.');
+            }
 
             // Delete user
-            $this->db->table('user')
+            $userDeleted = $this->db->table('user')
                 ->where('user_id', $id)
                 ->delete();
+            if ($userDeleted !== true || $this->db->affectedRows() < 1) {
+                throw new \RuntimeException('User could not be deleted.');
+            }
 
             if ($this->db->transStatus() === false) {
                 throw new \RuntimeException('User deletion failed.');
             }
 
-            $this->db->transCommit();
-
-            return redirect()->to(base_url('create_user'))
-                ->with('success', 'User deleted successfully.');
+            if ($this->db->transCommit() !== true) {
+                throw new \RuntimeException('Unable to commit user deletion.');
+            }
         } catch (\Throwable $e) {
-
             $this->db->transRollback();
 
             log_message('error', 'Delete User Error: ' . $e->getMessage());
@@ -2620,6 +2937,25 @@ public function prospectus()
             return redirect()->to(base_url('create_user'))
                 ->with('error', 'Unable to delete user.');
         }
+
+        activity_log(
+            'User Management',
+            'DELETE',
+            'User account deleted',
+            (int) $id,
+            [
+                'user_id' => (int) $user['user_id'],
+                'full_name' => $user['full_name'] ?? null,
+                'user_name' => $user['user_name'] ?? null,
+                'email' => $user['email'] ?? null,
+                'role_name' => $role[0]['role_name'] ?? null,
+                'role_names' => array_column($role, 'role_name')
+            ],
+            null
+        );
+
+        return redirect()->to(base_url('create_user'))
+            ->with('success', 'User deleted successfully.');
     }
 
     private function getFeesReportModuleId(): ?int
@@ -2829,16 +3165,46 @@ $data['customMenus'] = $menuModel
     }
 
     // Insert menu
-    $this->db->table('modules')->insert([
-        'parent_id'  => $parentId,
-        'module_name' => $menuName,
-        'module_key'  => $moduleKey,
-        'route'       => $route !== '' ? $route : null,
-        'icon'        => $icon !== '' ? $icon : 'fa fa-folder',
-        'sort_order'  => $sort,
-        'is_menu'     => 1,
-        'status'      => 1
-    ]);
+    try {
+        $moduleCreated = $this->db->table('modules')->insert([
+            'parent_id'  => $parentId,
+            'module_name' => $menuName,
+            'module_key'  => $moduleKey,
+            'route'       => $route !== '' ? $route : null,
+            'icon'        => $icon !== '' ? $icon : 'fa fa-folder',
+            'sort_order'  => $sort,
+            'is_menu'     => 1,
+            'status'      => 1
+        ]);
+    } catch (\Throwable $e) {
+        log_message('error', 'Create Menu Error: ' . $e->getMessage());
+
+        return redirect()->back()
+            ->withInput()
+            ->with('error', 'Menu could not be created.');
+    }
+
+    if (!$moduleCreated) {
+        return redirect()->back()
+            ->withInput()
+            ->with('error', 'Menu could not be created.');
+    }
+
+    $moduleId = (int) $this->db->insertID();
+    activity_log(
+        'Menu Management',
+        'CREATE',
+        'Sidebar menu created',
+        $moduleId > 0 ? $moduleId : null,
+        null,
+        [
+            'parent_id' => $parentId,
+            'module_name' => $menuName,
+            'module_key' => $moduleKey,
+            'route' => $route !== '' ? $route : null,
+            'status' => 1
+        ]
+    );
 
     return redirect()->to(base_url('create_menu'))
         ->with('success', 'Menu created successfully.');
@@ -2951,16 +3317,35 @@ public function update_module_menu($id)
             ->with('error', 'A menu cannot be placed under its own submenu.');
     }
 
-    $this->db->table('modules')
+    $updatedMenuData = [
+        'parent_id'  => $parentId,
+        'module_name' => $menuName,
+        'route'       => trim($this->request->getPost('route') ?? '') ?: null,
+        'icon'        => trim($this->request->getPost('icon') ?? '') ?: 'fa fa-folder',
+        'sort_order'  => (int)$this->request->getPost('sort_order'),
+        'is_menu'     => 1
+    ];
+    $menuUpdated = $this->db->table('modules')
         ->where('module_id', $id)
-        ->update([
-            'parent_id'  => $parentId,
-            'module_name' => $menuName,
-            'route'       => trim($this->request->getPost('route') ?? '') ?: null,
-            'icon'        => trim($this->request->getPost('icon') ?? '') ?: 'fa fa-folder',
-            'sort_order'  => (int)$this->request->getPost('sort_order'),
-            'is_menu'     => 1
-        ]);
+        ->update($updatedMenuData);
+
+    if ($menuUpdated) {
+        activity_log(
+            'Menu Management',
+            'UPDATE',
+            'Sidebar menu updated',
+            (int) $id,
+            [
+                'parent_id' => $module['parent_id'],
+                'module_name' => $module['module_name'],
+                'route' => $module['route'],
+                'icon' => $module['icon'],
+                'sort_order' => $module['sort_order'],
+                'is_menu' => $module['is_menu']
+            ],
+            $updatedMenuData
+        );
+    }
 
     return redirect()->to(base_url('create_menu'))
         ->with('success', 'Sidebar menu updated successfully.');
@@ -2977,10 +3362,77 @@ public function update_module_menu($id)
                 ->with('error', 'Menu not found.');
         }
 
-        // Delete its submenus first
-        $menuModel->where('parent_id', $id)->delete();
+        $submenus = $menuModel->where('parent_id', $id)->findAll();
+        $menuLogData = [
+            'menu_id' => (int) $menu['menu_id'],
+            'user_id' => (int) $menu['user_id'],
+            'parent_id' => $menu['parent_id'],
+            'menu_name' => $menu['menu_name'],
+            'route' => $menu['route'],
+            'icon' => $menu['icon'],
+            'sort_order' => $menu['sort_order'],
+            'is_menu' => $menu['is_menu'],
+            'status' => $menu['status']
+        ];
+        $submenuLogData = [];
+        foreach ($submenus as $submenu) {
+            $submenuLogData[] = [
+                'menu_id' => (int) $submenu['menu_id'],
+                'user_id' => (int) $submenu['user_id'],
+                'parent_id' => $submenu['parent_id'],
+                'menu_name' => $submenu['menu_name'],
+                'route' => $submenu['route'],
+                'icon' => $submenu['icon'],
+                'sort_order' => $submenu['sort_order'],
+                'is_menu' => $submenu['is_menu'],
+                'status' => $submenu['status']
+            ];
+        }
 
-        $menuModel->delete($id);
+        $db = \Config\Database::connect();
+        if ($db->transBegin() !== true) {
+            return redirect()->to(base_url('create_menu'))
+                ->with('error', 'Unable to start menu deletion.');
+        }
+
+        try {
+            // Delete its submenus first
+            $submenusDeleted = $menuModel->where('parent_id', $id)->delete();
+            if ($submenusDeleted !== true || $db->affectedRows() !== count($submenus)) {
+                throw new \RuntimeException('Menu submenus could not be deleted.');
+            }
+
+            $menuDeleted = $menuModel->delete($id);
+            if ($menuDeleted !== true || $db->affectedRows() < 1) {
+                throw new \RuntimeException('Menu could not be deleted.');
+            }
+
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Menu deletion failed.');
+            }
+
+            if ($db->transCommit() !== true) {
+                throw new \RuntimeException('Unable to commit menu deletion.');
+            }
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Delete Custom Menu Error: ' . $e->getMessage());
+
+            return redirect()->to(base_url('create_menu'))
+                ->with('error', 'Unable to delete menu.');
+        }
+
+        activity_log(
+            'Menu Management',
+            'DELETE',
+            'Custom menu and its submenus deleted',
+            (int) $id,
+            [
+                'menu' => $menuLogData,
+                'submenus' => $submenuLogData
+            ],
+            null
+        );
 
         return redirect()->to(base_url('create_menu'))
             ->with('success', 'Menu deleted successfully.');

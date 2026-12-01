@@ -285,7 +285,7 @@
 
                             <td>
                                 <?php if ($canEditMenu): ?>
-                                    <a href="<?= base_url('edit_custom_menu/' . $menu['menu_id']) ?>"
+                                    <a href="<?= base_url('edit_module_menu/' . $menu['menu_id']) ?>"
                                        class="btn btn-sm btn-info">
                                         Edit
                                     </a>

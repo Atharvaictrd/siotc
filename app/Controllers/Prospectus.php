@@ -17,6 +17,33 @@ class Prospectus extends BaseController
     $session = session();
     $this->db = db_connect();
 	}
+
+    private function prospectActivityData(array $data): array
+    {
+        $fields = [
+            'prospect_id',
+            'enquiry_no',
+            'class',
+            'semister',
+            'session',
+            'section',
+            'category',
+            'student_gender',
+            'gender1',
+            'student_first_name',
+            'student_middle_name',
+            'student_last_name',
+            'date',
+            'prospect_no',
+            'amount',
+            'last_school_attended',
+            'percentage',
+            'medium',
+            'status',
+        ];
+
+        return array_intersect_key($data, array_flip($fields));
+    }
   
 	public function index()
 	{
@@ -321,6 +348,18 @@ ORDER BY student_name ASC
 
 		//store in db
 		if ($result = $prospect->create($data1)) {
+            $recordId = is_numeric($result) ? (int) $result : null;
+            $createdProspect = $recordId ? $prospect->find($recordId) : null;
+
+            activity_log(
+                'Prospectus',
+                'CREATE',
+                'New prospect created',
+                $recordId,
+                null,
+                $this->prospectActivityData(is_array($createdProspect) ? $createdProspect : $data1)
+            );
+
 		  //  	$data['error']['success']= 'Data Inserted Successfully';
 				return redirect()->to(base_url(route_to('prospectus')) )->with('success', 'Data Inserted Successfully');
 		}else{
@@ -347,13 +386,24 @@ ORDER BY student_name ASC
 		$prospect = new Prospect();
 	    	$enquiry_no = $this->request->getVar('enquiry_no'); 
 	$data = $prospect->where('enquiry_no', $enquiry_no)->first();
-	$enquiry_no1=$data['enquiry_no'];
-	if($enquiry_no1 == $enquiry_no){
+		if(is_array($data) && $data['enquiry_no'] == $enquiry_no){
 	    	$data['error']['not']= 'Data not inserted';
 				return redirect()->to(base_url(route_to('prospectus_enquired')) )->with('error', 'Data Already Inserted');
 	}else{
 		//store in db
 		if ($result = $prospect->create($data1)) {
+            $recordId = is_numeric($result) ? (int) $result : null;
+            $createdProspect = $recordId ? $prospect->find($recordId) : null;
+
+            activity_log(
+                'Prospectus',
+                'CREATE',
+                'New enquired prospect created',
+                $recordId,
+                null,
+                $this->prospectActivityData(is_array($createdProspect) ? $createdProspect : $data1)
+            );
+
 		  //  	$data['error']['success']= 'Data Inserted Successfully';
 				return redirect()->to(base_url(route_to('prospectus_enquired')) )->with('success', 'Data Inserted Successfully');
 		}else{
@@ -376,9 +426,24 @@ ORDER BY student_name ASC
 		public function delete_prospect(){
 	    	$id = $this->request->getVar('id');
 		$model = new prospect();
+        $existingProspect = $model->find($id);
 		$data['user'] = $model->where('prospect_id', $id)->delete();
-        $msg = 'Deleted !!!';
-		return redirect()->to( base_url('prospectus') )->with('error', $msg);
+        if ($data['user'] && is_array($existingProspect)) {
+            $recordId = isset($existingProspect['prospect_id']) && is_numeric($existingProspect['prospect_id'])
+                ? (int) $existingProspect['prospect_id']
+                : null;
+
+            activity_log(
+                'Prospectus',
+                'DELETE',
+                'Prospect deleted',
+                $recordId,
+                $this->prospectActivityData($existingProspect),
+                null
+            );
+            return redirect()->to(base_url('prospectus'))->with('success', 'Deleted !!!');
+        }
+		return redirect()->to(base_url('prospectus'))->with('error', 'Failed to delete !!!');
     }
     	public function delete_prospect_enquired(){
         $permission = new \App\Libraries\PermissionService($this->db);
@@ -393,9 +458,24 @@ ORDER BY student_name ASC
 
 	    	$id = $this->request->getVar('id');
 		$model = new prospect();
+        $existingProspect = $model->find($id);
 		$data['user'] = $model->where('prospect_id', $id)->delete();
-        $msg = 'Deleted !!!';
-		return redirect()->to( base_url('prospectus_enquired') )->with('error', $msg);
+        if ($data['user'] && is_array($existingProspect)) {
+            $recordId = isset($existingProspect['prospect_id']) && is_numeric($existingProspect['prospect_id'])
+                ? (int) $existingProspect['prospect_id']
+                : null;
+
+            activity_log(
+                'Prospectus',
+                'DELETE',
+                'Prospect enquiry deleted',
+                $recordId,
+                $this->prospectActivityData($existingProspect),
+                null
+            );
+            return redirect()->to(base_url('prospectus_enquired'))->with('success', 'Deleted !!!');
+        }
+		return redirect()->to(base_url('prospectus_enquired'))->with('error', 'Failed to delete !!!');
     }
     	public function delete_prospect_report(){
         $permission = new \App\Libraries\PermissionService($this->db);
@@ -410,9 +490,24 @@ ORDER BY student_name ASC
 
 	    	$id = $this->request->getVar('id');
 		$model = new prospect();
+        $existingProspect = $model->find($id);
 		$data['user'] = $model->where('prospect_id', $id)->delete();
-        $msg = 'Deleted !!!';
-		return redirect()->to( base_url('prospectus_report') )->with('error', $msg);
+        if ($data['user'] && is_array($existingProspect)) {
+            $recordId = isset($existingProspect['prospect_id']) && is_numeric($existingProspect['prospect_id'])
+                ? (int) $existingProspect['prospect_id']
+                : null;
+
+            activity_log(
+                'Prospectus',
+                'DELETE',
+                'Prospect report deleted',
+                $recordId,
+                $this->prospectActivityData($existingProspect),
+                null
+            );
+            return redirect()->to(base_url('prospectus_report'))->with('success', 'Deleted !!!');
+        }
+		return redirect()->to(base_url('prospectus_report'))->with('error', 'Failed to delete !!!');
     }
     
     	public function  search_enquiry_pro(){
