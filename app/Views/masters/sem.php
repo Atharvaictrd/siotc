@@ -129,11 +129,10 @@ foreach ($class_query->getResult() as $row) {
             $program_id=$row->program_id;
               $query1 = $db->query("SELECT * FROM class Where class_id='$program_id'");
         $sn = 1;
-        foreach ($query1->getResult() as $row1) {
-        }
+        $row1 = $query1->getRow();
         ?>
         <td><?=$sn++;?></td>
-        <td><?=$row1->class;?></td>
+        <td><?=esc($row1->class ?? '');?></td>
         <td><?=$row->program_sem;?></td>
         <td>
             <?php if ($canEdit): ?>

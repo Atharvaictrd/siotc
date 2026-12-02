@@ -7,26 +7,66 @@
 <?php
 if(isset($_POST['Submit_data']) && $_POST['Submit_data'] == 'Save information' && !empty($canAddBusFeesCollection)){
 	$db  = \Config\Database::connect();
-	$fees_detail_query = $db->query("SELECT * FROM bus_fees WHERE  reg_no='".($_POST['reg_no1'] ?? '')."' and session = '".($_POST['session1'] ?? '')."'");
-	$rows =$fees_detail_query->getNumRows();
-		
+	$busRegNo = $_POST['reg_no1'] ?? '';
+	$busSession = $_POST['session1'] ?? '';
+	$oldBusFee = $db->table('bus_fees')
+		->where('reg_no', $busRegNo)
+		->where('session', $busSession)
+		->get()
+		->getRowArray();
+
     $actual_fees = ($_POST['Actual_amount'] ?? '');
 
 	$consession_amount = ($_POST['consession_fee'] ?? '');
 	$bal = ($_POST['consession_amount'] ?? '');
 	$fees_collection = $consession_amount;
-	if($rows ==0 ){
-		$qry4 = $db->query("insert into  bus_fees (reg_no,amount,session) values ( '".($_POST['reg_no1'] ?? '')."' ,'".$fees_collection."', '".($_POST['session1'] ?? '')."' ) ");
+	if($oldBusFee === null){
+		$qry4 = $db->table('bus_fees')->insert([
+			'reg_no' => $busRegNo,
+			'amount' => $fees_collection,
+			'session' => $busSession
+		]);
         if($qry4){
-   
+			$busFeeId = (int) $db->insertID();
+			activity_log(
+				'Bus Fee Concession',
+				'CREATE',
+				'Bus fee concession created',
+				$busFeeId > 0 ? $busFeeId : null,
+				null,
+				[
+					'reg_no' => $busRegNo,
+					'session' => $busSession,
+					'amount' => $fees_collection
+				]
+			);
 	        $success="Bus Fees Consession made Successfully";
 		}else{
 			echo 'no';
 		}
 	}else{
-	    $qry4=$db->query("UPDATE bus_fees SET amount = '$fees_collection' WHERE  reg_no='".($_POST['reg_no1'] ?? '')."' and session = '".($_POST['session1'] ?? '')."' " );
+	    $qry4 = $db->table('bus_fees')
+			->where('reg_no', $busRegNo)
+			->where('session', $busSession)
+			->update(['amount' => $fees_collection]);
 		 
         if($qry4){
+			activity_log(
+				'Bus Fee Concession',
+				'UPDATE',
+				'Bus fee concession updated',
+				null,
+				[
+					'reg_no' => $busRegNo,
+					'session' => $busSession,
+					'amount' => $oldBusFee['amount']
+				],
+				[
+					'reg_no' => $busRegNo,
+					'session' => $busSession,
+					'amount' => $fees_collection
+				]
+			);
 	        $success="Bus Fees Consession made Successfully";
 		}else{
 			echo 'no';

@@ -80,7 +80,7 @@ echo json_encode($data6);
         $reg_no=$this->request->getVar('reg_no');
 		$AdmissionModel = new AdmissionModel();
  	    $data6 = $AdmissionModel->where('reg_no', $reg_no)->first();
-	    if($data6['reg_no'] == $reg_no){
+	    if($data6 !== null && $data6['reg_no'] == $reg_no){
 	      	$data['error']['not']= 'Data Already inserted';
 			return redirect()->to(base_url(route_to('new_admission')) )->with('error', 'Data Not Inserted');
 	    }else{

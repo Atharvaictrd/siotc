@@ -1351,7 +1351,14 @@ public function prospectus()
                 $userId,
                 null,
                 [
+                    'user_id' => $userId,
+                    'full_name' => $fullName,
+                    'user_name' => $fullName,
+                    'email' => $email,
+                    'mobile' => $mobile,
+                    'address' => $address,
                     'role_id' => (int) $roleId,
+                    'role_name' => $role['role_name'],
                     'permission_ids' => $selectedIds
                 ]
             );
@@ -1417,8 +1424,8 @@ public function prospectus()
                 'UPDATE',
                 'Admin password changed',
                 (int) $adminId,
-                null,
-                null
+                ['password_changed' => false],
+                ['password_changed' => true]
             );
         }
 
@@ -2010,7 +2017,7 @@ public function prospectus()
     public function create_role()
     {
         $roleId = $this->request->getGet('role_id');
-        $feesReportModuleId = $this->getFeesReportModuleId();
+        $feesReportModuleIds = $this->getFeesReportModuleIds();
         $permission = new \App\Libraries\PermissionService($this->db);
         $userId = session()->get('adminloggedid');
 
@@ -2030,8 +2037,8 @@ public function prospectus()
             ->groupStart()
             ->where('m.route IS NOT NULL', null, false);
 
-        if ($feesReportModuleId !== null) {
-            $moduleQuery->orWhere('m.parent_id', $feesReportModuleId);
+        if ($feesReportModuleIds !== []) {
+            $moduleQuery->orWhereIn('m.module_id', $feesReportModuleIds);
         }
 
         $data['modules'] = $moduleQuery
@@ -3202,6 +3209,9 @@ $data['customMenus'] = $menuModel
             'module_name' => $menuName,
             'module_key' => $moduleKey,
             'route' => $route !== '' ? $route : null,
+            'icon' => $icon !== '' ? $icon : 'fa fa-folder',
+            'sort_order' => $sort,
+            'is_menu' => 1,
             'status' => 1
         ]
     );

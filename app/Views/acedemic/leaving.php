@@ -69,6 +69,24 @@
 	    $insert_qry = $db->query("INSERT INTO `cer_leaving`(`student_id`,`student_admission_id`, `discharge_no`,`date_of_leaving`, `reason_of_leaving`, `remark`, `progress`, `conduct`, `modify_by`, `modify_date`, `modify_ip`) 
 	    VALUES ('$stu_id','$student_admission_id','$discharge_no','$leaving_date','$reason_of_leaving','$remark','$progress','$conduct','$modify_by','$modify_date','$modify_ip')");
 	    if($insert_qry){
+	        $leavingCertificateId = (int) $db->insertID();
+	        activity_log(
+	            'Leaving Certificate',
+	            'CREATE',
+	            'Leaving certificate generated',
+	            $leavingCertificateId > 0 ? $leavingCertificateId : null,
+	            null,
+	            [
+	                'student_id' => $stu_id,
+	                'student_admission_id' => $student_admission_id,
+	                'discharge_no' => $discharge_no,
+	                'date_of_leaving' => $leaving_date,
+	                'reason_of_leaving' => $reason_of_leaving,
+	                'remark' => $remark,
+	                'progress' => $progress,
+	                'conduct' => $conduct
+	            ]
+	        );
 	        $success[] = 'Leaving Certificate is Generated Successfully...';
 	        header("Location: cer_leaving_print_final?reg_no=".$student_admission_id."&session=".$session."");
 	    }

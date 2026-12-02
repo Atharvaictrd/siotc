@@ -12,7 +12,27 @@ if(isset($_POST['bon_save'])){
     
     $dob=($_POST['dob'] ?? '');
     $db      = \Config\Database::connect();
-     $update=$db->query("Update student_admission_information SET date_of_birth='".($_POST['date_of_birth'] ?? '')."' where reg_no='".($_POST['h_reg_no'] ?? '')."' "); 
+    $regNo = $_POST['h_reg_no'] ?? '';
+    $newDateOfBirth = $_POST['date_of_birth'] ?? '';
+    $oldStudent = $db->table('student_admission_information')
+        ->select('student_admission_id, date_of_birth')
+        ->where('reg_no', $regNo)
+        ->get()
+        ->getRowArray();
+    $update = $db->table('student_admission_information')
+        ->where('reg_no', $regNo)
+        ->update(['date_of_birth' => $newDateOfBirth]);
+
+    if ($update && $oldStudent) {
+        activity_log(
+            'Bonafied Certificate',
+            'UPDATE',
+            'Student date of birth updated from bonafied certificate',
+            (int) $oldStudent['student_admission_id'],
+            ['date_of_birth' => $oldStudent['date_of_birth']],
+            ['date_of_birth' => $newDateOfBirth]
+        );
+    }
 //  echo "Update student_admission_information SET date_of_birth='".$_POST['date_of_birth']."' where reg_no='".$_POST['h_reg_no']."' ";
 }
 ?>

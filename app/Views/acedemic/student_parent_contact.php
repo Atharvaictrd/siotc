@@ -70,17 +70,42 @@ if(isset($_POST['search'])){
 
 	if(isset($_POST['update']))
 	{
-	   
-		
+	    $updatedAny = false;
 		for($i=1;$i<=($_POST['count'] ?? '');$i++)
 		{
 		     $student_admission_id  =  $_POST["student_admission_id_".$i];
 		     $contact_no = $_POST["contact_no_".$i];
 		     if($contact_no !=''){
-                $update_status = $db->query("UPDATE `student_admission_information` SET `parent_mobile_number`='$contact_no' WHERE student_admission_id = '$student_admission_id'");
+                $oldContact = $db->table('student_admission_information')
+                    ->select('parent_mobile_number')
+                    ->where('student_admission_id', $student_admission_id)
+                    ->get()
+                    ->getRowArray();
+
+                $update_status = $db->table('student_admission_information')
+                    ->where('student_admission_id', $student_admission_id)
+                    ->update(['parent_mobile_number' => $contact_no]);
+
+                if ($update_status) {
+                    $updatedAny = true;
+
+                    if (
+                        $oldContact
+                        && (string) $oldContact['parent_mobile_number'] !== (string) $contact_no
+                    ) {
+                        activity_log(
+                            'Student Parent Contact',
+                            'UPDATE',
+                            'Student parent contact number updated',
+                            (int) $student_admission_id,
+                            ['parent_mobile_number' => $oldContact['parent_mobile_number']],
+                            ['parent_mobile_number' => $contact_no]
+                        );
+                    }
+                }
 		     }
 		}
-		if($update_status){
+		if($updatedAny){
 		    echo '<script language="javascript">alert("Updated Successfully");</script>';
 		    echo "<meta http-equiv='refresh' content='0'>";
 		}

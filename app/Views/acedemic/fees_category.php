@@ -69,35 +69,69 @@ if(isset($_POST['Submit_data']) && $_POST['Submit_data'] == 'Save information' &
          $category = $row->category;
      }
           
-                    $update_find=$db->query("SELECT *FROM `fees_to_program` WHERE `class` = '".$student_detail->class."' AND `sem` = '".$student_detail->semister."' AND `session` = '".$student_detail->session_year."' AND `category` = '".($_POST['category_change'] ?? '')."'");
-                     
-						//$fee_com_id = '';
-						if(!empty($update_find)){
-						$sub_total=0;	 
-						 foreach ($update_find->getResult() as $fee_row)
-						{
-							$sub_total = $sub_total+$fee_row->amount;
-							$fee_com_id = $fee_row->fee_type.'_'.$fee_row->amount.';'.$fee_com_id;
-						
-						}
-						}
-         
-            //  echo "update student_admission_fee set  fee_component_id  = '".$fee_com_id."' , total_amount = '$sub_total' where student_admission_id = $stu_id and session = '".$_POST['session']."'";    										 
-$update1 = $db->query("update student_admission_fee set  fee_component_id  = '".$fee_com_id."' , total_amount = '$sub_total' where student_admission_id = $stu_id and session = '".($_POST['session'] ?? '')."'");
-    // echo "update student_admission_information set  category  = '".$_POST['category_change']."' where 	reg_no = '".$_POST['reg_no']."'";
-	   $update = $db->query("update student_admission_information set  category  = '".($_POST['category_change'] ?? '')."' where 	reg_no = '".($_POST['reg_no'] ?? '')."'");
-	  
-	   echo '</br>';
-             if($update){
-                 ?>
-                 <script language="javascript">alert("Student Name  : <?php echo $stu_name; ?>, Their Category Changed Sucsessfully. Now His Category <?php echo ($_POST['category_change'] ?? '');?>");</script>
-                 <script language="javascript">window.location.href="<?php echo $_SERVER['PHP_SELF']; ?>";</script>
+                    $update_find = $db->query(
+                        "SELECT * FROM `fees_to_program` WHERE `class` = ? AND `sem` = ? AND `session` = ? AND `category` = ?",
+                        [
+                            $student_detail->class,
+                            $student_detail->semister,
+                            $student_detail->session_year,
+                            $_POST['category_change'] ?? ''
+                        ]
+                    );
 
+                    if ($update_find === false || $update_find->getNumRows() === 0) {
+                        echo '<script>alert("No fee structure is configured for the selected category. Category was not changed.");</script>';
+                    } else {
+                        $fee_com_id = '';
+                        $sub_total = 0;
+                        foreach ($update_find->getResult() as $fee_row) {
+                            $sub_total += $fee_row->amount;
+                            $fee_com_id = $fee_row->fee_type . '_' . $fee_row->amount . ';' . $fee_com_id;
+                        }
 
+                        $sessionValue = $_POST['session'] ?? '';
+                        $newCategory = $_POST['category_change'] ?? '';
+                        $oldFeeStructures = $db->table('student_admission_fee')
+                            ->select('fee_component_id, total_amount')
+                            ->where('student_admission_id', $stu_id)
+                            ->where('session', $sessionValue)
+                            ->get()
+                            ->getResultArray();
 
-       
-                 <?php 
-				 }
+                        $update1 = $db->query(
+                            "UPDATE student_admission_fee SET fee_component_id = ?, total_amount = ? WHERE student_admission_id = ? AND session = ?",
+                            [$fee_com_id, $sub_total, $stu_id, $sessionValue]
+                        );
+                        $update = $db->query(
+                            "UPDATE student_admission_information SET category = ? WHERE reg_no = ?",
+                            [$newCategory, $_POST['reg_no'] ?? '']
+                        );
+
+                        echo '</br>';
+                        if ($update1 && $update) {
+                            activity_log(
+                                'Student Category',
+                                'UPDATE',
+                                'Student category and fee structure updated',
+                                (int) $stu_id,
+                                [
+                                    'category' => $category,
+                                    'fee_structures' => $oldFeeStructures
+                                ],
+                                [
+                                    'category' => $newCategory,
+                                    'fee_component_id' => $fee_com_id,
+                                    'total_amount' => $sub_total
+                                ]
+                            );
+                            ?>
+                            <script language="javascript">alert("Student Name : <?php echo $stu_name; ?>, Their Category Changed Successfully. Now His Category <?php echo $newCategory; ?>");</script>
+                            <script language="javascript">window.location.href="<?php echo $_SERVER['PHP_SELF']; ?>";</script>
+                            <?php
+                        } else {
+                            echo '<script>alert("Unable to update category and fee structure.");</script>';
+                        }
+                    }
 	}
 ?>
 

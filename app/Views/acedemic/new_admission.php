@@ -17,6 +17,8 @@ echo $reg_no = "DBN".(1000+(($enq->student_admission_id ?? 0)+1));
 // 	$no1 =	 $no+1;
 // $abcd1=sprintf('%04d',$no1);
 $id = $_GET['id'] ?? '';
+$pros1 = null;
+$c_roll_no = '';
 $c2 = $p = $s1 = $se1 = '';
 if ($id !== '') {
 	$pros1 = $db->query("SELECT * FROM prospect_sales WHERE prospect_no = ?", [$id])->getRow();
@@ -109,7 +111,7 @@ if ($id !== '') {
          </select></div>
    
     <div class="col-xl-3"><input type="text" class="form-control" name = "reg_no"  id="reg_no" value="<?php echo $reg_no ?>" readonly="readonly" ></div>
-        <div class="col-xl-3"><input type="text" class="form-control" name = "c_roll_no"  id="c_roll_no" value="<?php echo $c_roll_no ?>"></div>
+        <div class="col-xl-3"><input type="text" class="form-control" name = "c_roll_no"  id="c_roll_no" value="<?= esc($c_roll_no) ?>"></div>
      </div> 
   <br>
   <div class="form-group row">
@@ -119,7 +121,7 @@ if ($id !== '') {
    <div class="col-xl-3"><b>Category</b></div>
 </div> 
 <div class="form-group row">
-   <div class="col-xl-3"><input type="text" class="form-control" name = "prospectus_no"  id="prospectus_no"  value="<?= $pros1->prospect_no;?>"></div>
+   <div class="col-xl-3"><input type="text" class="form-control" name = "prospectus_no"  id="prospectus_no"  value="<?= esc($pros1->prospect_no ?? '');?>"></div>
     <div class="col-xl-3"><input type="text" class="form-control" name = "enrollment_no"  id="enroll_no" value="<?php echo rand(0000,9999); ?>" readonly="readonly"></div>
       <div class="col-xl-3"><select name="section" id="section" class="form-control" >
           
@@ -145,9 +147,9 @@ if ($id !== '') {
     <option value="Miss">Miss.</option>
       <option value="Mrs">Mrs.</option>
     </select></div>
-   <div class="col-xl-3"><input type="text" class="form-control" name = "first_name"  id="f_name" value="<?= $pros1->student_first_name;?>" ></div>
-    <div class="col-xl-3"><input type="text" class="form-control" name = "middle_name"  id="l_name"  value="<?= $pros1->student_middle_name;?>"></div>
-    <div class="col-xl-3"><input type="text" class="form-control" name = "last_name"  id="l_name"  value="<?= $pros1->student_last_name;?>"></div>
+   <div class="col-xl-3"><input type="text" class="form-control" name = "first_name"  id="f_name" value="<?= esc($pros1->student_first_name ?? '');?>" ></div>
+    <div class="col-xl-3"><input type="text" class="form-control" name = "middle_name"  id="l_name"  value="<?= esc($pros1->student_middle_name ?? '');?>"></div>
+    <div class="col-xl-3"><input type="text" class="form-control" name = "last_name"  id="l_name"  value="<?= esc($pros1->student_last_name ?? '');?>"></div>
 </div> <br>
   <div class="form-group row">
    <div class="col-xl-3" ><b>Student Name In Marathi: </b></div>
@@ -155,8 +157,8 @@ if ($id !== '') {
      
       <div class="col-xl-1" ><b>Gender: </b></div>
      <div class="col-xl-3"><select class="form-control" name="gender1"  >
-    <option value="male" <?php if($pros1->gender1 =='male'){ echo'selected'; }?>>Male</option>
-    <option value="female" <?php if($pros1->gender1 =='female'){ echo'selected'; }?> >Female</option>
+    <option value="male" <?php if(($pros1->gender1 ?? '') =='male'){ echo'selected'; }?>>Male</option>
+    <option value="female" <?php if(($pros1->gender1 ?? '') =='female'){ echo'selected'; }?> >Female</option>
 </select></div>
    
 </div>

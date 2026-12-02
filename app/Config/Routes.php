@@ -354,4 +354,3 @@ $routes->post('delete_custom_menu/(:num)', 'Admin::delete_custom_menu/$1');
 });
 
 
-    

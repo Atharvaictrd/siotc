@@ -179,9 +179,12 @@ $sn = 0;
                 $sn++;
               
                 
+                $ct_row = null;
                 $ct_q = $db->query("select contact_no, area from  prospect_sales where 
                 session = '".$st_row->session_year."' and student_first_name = '".$st_row->first_name."' and student_middle_name = '".$st_row->middle_name."' and student_last_name = '".$st_row->last_name."'");
-                foreach ($ct_q->getResult() as $ct_row) {}
+                foreach ($ct_q->getResult() as $contactRow) {
+                    $ct_row = $contactRow;
+                }
                 ?>
                 <tr>
 <td><?=$sn;?></td>
@@ -195,7 +198,7 @@ if($st_row->section =='1'){
 }
 ?></td>
 <td><?=$st_row->category?></td>
-<td><?=$ct_row->contact_no;?></td>
+<td><?= esc($ct_row->contact_no ?? '');?></td>
 
 
    <td>

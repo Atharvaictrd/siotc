@@ -58,7 +58,7 @@ $class = $db->query("SELECT * FROM class WHERE class_id='".$student_detail['prog
 									if(isset($_POST['update']) && $_POST['update']=='Update And Print'){
 									$st_id=$student_detail['student_admission_id'];
 									
-									    $qry13 = $db->query("UPDATE cer_leaving SET remark='".($_POST['remark'] ?? '')."',last_instittue_attended  = '".($_POST['last_school_attended'] ?? '')."' WHERE student_admission_id = '$reg_no'");
+									    $qryRemark = $db->query("UPDATE cer_leaving SET remark='".($_POST['remark'] ?? '')."',last_instittue_attended  = '".($_POST['last_school_attended'] ?? '')."' WHERE student_admission_id = '$reg_no'");
 									   // echo "UPDATE cer_leaving SET remark='".$_POST['remark']."' WHERE student_admission_id = '$reg_no'";
 								$date_of_birth = date("Y-m-d", strtotime(($_POST['dob'] ?? '')));
 $qry8 = $db->query("UPDATE student_admission_information SET semister ='".($_POST['semister'] ?? '')."', student_full_name_for_leaving = '".($_POST['student_name'] ?? '')."', enrollment_no='".($_POST['enrollment_no'] ?? '')."' WHERE student_admission_id = '$st_id' ");
@@ -76,6 +76,75 @@ $qry12 = $db->query("UPDATE student_admission_information SET std_admno  = '".($
 $qry13 = $db->query("UPDATE cer_leaving SET reason_of_leaving  = '".($_POST['reason'] ?? '')."' WHERE student_admission_id = '$reg_no' ");
 $qry14 = $db->query("UPDATE cer_leaving SET progress  = '".($_POST['progress'] ?? '')."',conduct='".($_POST['conduct'] ?? '')."',date_of_leaving='".($_POST['date_of_leaving'] ?? '')."'  WHERE student_admission_id = '$reg_no' ");
 // $qry13 = $db->query("UPDATE cer_leaving SET remark='".$_POST['remark']."' WHERE student_admission_id = $reg_no ");
+if (
+    $qryRemark && $qry8 && $qry9 && $qry10 && $qry11
+    && $qry && $qry1 && $qry2 && $qry3 && $qry5 && $qry12 && $qry13 && $qry14
+) {
+    activity_log(
+        'Leaving Certificate',
+        'UPDATE',
+        'Leaving certificate and student details updated',
+        (int) $st_id,
+        [
+            'leaving_certificate' => [
+                'discharge_no' => $stu_lc['discharge_no'] ?? null,
+                'date_of_leaving' => $stu_lc['date_of_leaving'] ?? null,
+                'reason_of_leaving' => $stu_lc['reason_of_leaving'] ?? null,
+                'remark' => $stu_lc['remark'] ?? null,
+                'progress' => $stu_lc['progress'] ?? null,
+                'conduct' => $stu_lc['conduct'] ?? null,
+                'date_of_birth' => $stu_lc['date_of_birth'] ?? null,
+                'date_of_birth_words' => $stu_lc['date_of_birth_words'] ?? null,
+                'last_instittue_attended' => $stu_lc['last_instittue_attended'] ?? null
+            ],
+            'student' => [
+                'semister' => $student_detail['semister'] ?? null,
+                'student_full_name_for_leaving' => $student_detail['student_full_name_for_leaving'] ?? null,
+                'enrollment_no' => $student_detail['enrollment_no'] ?? null,
+                'date_of_birth' => $student_detail['date_of_birth'] ?? null,
+                'date_of_admission_leavinig' => $student_detail['date_of_admission_leavinig'] ?? null,
+                'std_admno' => $student_detail['std_admno'] ?? null
+            ],
+            'parent' => [
+                'mother_name' => $stud_lc['m_first_name'] ?? null
+            ],
+            'personal' => [
+                'caste' => $stud_p_lc['caste'] ?? null,
+                'place_of_birth' => $stud_p_lc['place_of_birth'] ?? null,
+                'nationality' => $stud_p_lc['nationality'] ?? null
+            ]
+        ],
+        [
+            'leaving_certificate' => [
+                'discharge_no' => $_POST['discharge_no'] ?? '',
+                'date_of_leaving' => $_POST['date_of_leaving'] ?? '',
+                'reason_of_leaving' => $_POST['reason'] ?? '',
+                'remark' => $_POST['remark'] ?? '',
+                'progress' => $_POST['progress'] ?? '',
+                'conduct' => $_POST['conduct'] ?? '',
+                'date_of_birth' => $date_of_birth,
+                'date_of_birth_words' => $_POST['dob_words'] ?? '',
+                'last_instittue_attended' => $_POST['last_school_attended'] ?? ''
+            ],
+            'student' => [
+                'semister' => $_POST['semister'] ?? '',
+                'student_full_name_for_leaving' => $_POST['student_name'] ?? '',
+                'enrollment_no' => $_POST['enrollment_no'] ?? '',
+                'date_of_birth' => $date_of_birth,
+                'date_of_admission_leavinig' => $_POST['date_of_addmission'] ?? '',
+                'std_admno' => $_POST['std_admno'] ?? ''
+            ],
+            'parent' => [
+                'mother_name' => $_POST['mother_name'] ?? ''
+            ],
+            'personal' => [
+                'caste' => $_POST['caste_name'] ?? '',
+                'place_of_birth' => $_POST['place_name'] ?? '',
+                'nationality' => $_POST['nationality'] ?? ''
+            ]
+        ]
+    );
+}
 header("Location: cer_leaving_print_final?reg_no=".($_POST['reg_no'] ?? '')."&session=".$session."");
 									}
 									?>
