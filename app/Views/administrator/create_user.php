@@ -102,16 +102,31 @@
                   <hr>
 
                   <!-- PERMISSIONS -->
-                  <div class="mb-3">
+                  <div class="mb-3 d-flex align-items-center flex-wrap">
                       <strong>Permissions</strong>
 
-                      <span class="ml-3">
-                          <a href="javascript:void(0)" onclick="selectAllGroups(true)">Select All</a>
-                          &nbsp; | &nbsp;
-                          <a href="javascript:void(0)" onclick="selectAllGroups(false)">Clear All</a>
-                          &nbsp; | &nbsp;
-                          <a href="javascript:void(0)" onclick="toggleAllGroups()">Expand / Collapse All</a>
-                      </span>
+                      <div class="ml-3 d-flex align-items-center flex-wrap" style="margin-left:12px;">
+                          <label style="margin:0 10px 0 0; white-space:nowrap;">
+                              <input type="checkbox"
+                                     id="select-all-permissions"
+                                     aria-label="Select all permissions"
+                                     style="margin-right:4px; vertical-align:middle;"
+                                     onchange="setAllPermissions(this.checked)">
+                              Select all permissions
+                          </label>
+                          <button type="button"
+                                  class="btn btn-sm btn-outline-danger"
+                                  style="margin-right:8px;"
+                                  onclick="setAllPermissions(false)">
+                              Clear permissions
+                          </button>
+                          <button type="button"
+                                  id="toggle-all-groups"
+                                  class="btn btn-sm btn-outline-secondary"
+                                  onclick="toggleAllGroups()">
+                              Expand all groups
+                          </button>
+                      </div>
                   </div>
 
                   <?php
@@ -238,8 +253,13 @@ foreach ($groupedModules as $groupName => $groupModules) {
                                                   <?php if (isset($permissionMap[$module['module_id']][$action])): ?>
                                                       <?php $permissionId = (int) $permissionMap[$module['module_id']][$action]; ?>
                                                       <input type="hidden" name="permission_ids[]" value="<?= $permissionId ?>">
-                                                      <input type="checkbox" class="role-permission" name="permissions[]" value="<?= $permissionId ?>"
-                                                          <?= in_array($permissionId, $assignedPermissions, true) ? 'checked' : '' ?>>
+                                                      <input type="hidden" name="permissions[]" value="<?= $permissionId ?>">
+                                                      <input type="checkbox"
+                                                             class="dashboard-permission-locked"
+                                                             value="<?= $permissionId ?>"
+                                                             checked
+                                                             disabled
+                                                             aria-label="<?= esc($module['module_name'] . ' ' . ucfirst($action), 'attr') ?>">
                                                   <?php else: ?>
                                                       -
                                                   <?php endif; ?>
@@ -259,7 +279,15 @@ foreach ($groupedModules as $groupName => $groupModules) {
                               <i class="fa fa-folder text-warning"></i>
                               <strong><?= esc($groupName) ?></strong>
                               <span class="pull-right">
-                                  <a href="javascript:void(0)" onclick="event.stopPropagation(); selectGroup(this, true)">Select All</a>
+                                  <label style="font-weight:normal; margin:0 4px 0 8px; white-space:nowrap;"
+                                         onclick="event.stopPropagation()">
+                                      <input type="checkbox"
+                                             class="group-select-all"
+                                             aria-label="Select all permissions for <?= esc($groupName, 'attr') ?>"
+                                             style="margin-right:4px; vertical-align:middle;"
+                                             onchange="selectPermissionGroup(this)">
+                                      Select all
+                                  </label>
                                   &nbsp;
                                   <i class="fa fa-chevron-down group-arrow"></i>
                               </span>
@@ -439,6 +467,47 @@ if (($module['module_key'] ?? '') === 'fees_report') {
   </div>
 
   <script>
+  function setAllPermissions(checked) {
+      document.querySelectorAll('.role-permission').forEach(function(box) {
+          box.checked = checked;
+      });
+      updatePermissionSelectionControls();
+  }
+
+  function updatePermissionSelectionControls() {
+      const allBoxes = Array.from(document.querySelectorAll('.role-permission'));
+      const checkedCount = allBoxes.filter(function(box) {
+          return box.checked;
+      }).length;
+      const selectAll = document.getElementById('select-all-permissions');
+
+      if (selectAll) {
+          selectAll.checked = allBoxes.length > 0 && checkedCount === allBoxes.length;
+          selectAll.indeterminate = checkedCount > 0 && checkedCount < allBoxes.length;
+      }
+
+      document.querySelectorAll('.permission-group').forEach(function(group) {
+          const boxes = Array.from(group.querySelectorAll('.role-permission'));
+          const selectedCount = boxes.filter(function(box) {
+              return box.checked;
+          }).length;
+          const groupSelectAll = group.querySelector('.group-select-all');
+
+          if (groupSelectAll) {
+              groupSelectAll.checked = boxes.length > 0 && selectedCount === boxes.length;
+              groupSelectAll.indeterminate = selectedCount > 0 && selectedCount < boxes.length;
+          }
+      });
+  }
+
+  function selectPermissionGroup(checkbox) {
+      const group = checkbox.closest('.permission-group');
+      group.querySelectorAll('.role-permission').forEach(function(box) {
+          box.checked = checkbox.checked;
+      });
+      updatePermissionSelectionControls();
+  }
+
   function togglePermissionGroup(heading) {
       const content = heading.nextElementSibling;
       const arrow = heading.querySelector('.group-arrow');
@@ -448,19 +517,20 @@ if (($module['module_key'] ?? '') === 'fees_report') {
           arrow.classList.toggle('fa-chevron-down', !isHidden);
           arrow.classList.toggle('fa-chevron-up', isHidden);
       }
+      updateExpandAllButton();
   }
 
-  function selectGroup(link, checked) {
-      const group = link.closest('.permission-group');
-      group.querySelectorAll('.role-permission').forEach(function(box) {
-          box.checked = checked;
-      });
-  }
+  function updateExpandAllButton() {
+      const groups = Array.from(document.querySelectorAll('.permission-group'));
+      const button = document.getElementById('toggle-all-groups');
+      if (!button) {
+          return;
+      }
 
-  function selectAllGroups(checked) {
-      document.querySelectorAll('.role-permission').forEach(function(box) {
-          box.checked = checked;
+      const allExpanded = groups.length > 0 && groups.every(function(group) {
+          return group.querySelector('.group-content').style.display !== 'none';
       });
+      button.textContent = allExpanded ? 'Collapse all groups' : 'Expand all groups';
   }
 
   function toggleAllGroups() {
@@ -476,12 +546,14 @@ if (($module['module_key'] ?? '') === 'fees_report') {
               arrow.classList.toggle('fa-chevron-up', shouldExpand);
           }
       });
+      updateExpandAllButton();
   }
 
   function loadRolePermissions(roleId) {
       document.querySelectorAll('.role-permission').forEach(function(box) {
           box.checked = false;
       });
+      updatePermissionSelectionControls();
       if (!roleId) return;
 
       fetch("<?= base_url('get_role_permissions') ?>?role_id=" + encodeURIComponent(roleId))
@@ -494,11 +566,18 @@ if (($module['module_key'] ?? '') === 'fees_report') {
               document.querySelectorAll('.role-permission').forEach(function(box) {
                   box.checked = selectedIds.includes(parseInt(box.value, 10));
               });
+              updatePermissionSelectionControls();
           })
           .catch(function(error) {
               console.error('Permission loading error:', error);
           });
   }
+
+  document.querySelectorAll('.role-permission').forEach(function(box) {
+      box.addEventListener('change', updatePermissionSelectionControls);
+  });
+  updatePermissionSelectionControls();
+  updateExpandAllButton();
   </script>
 
   <?= $this->endSection() ?>

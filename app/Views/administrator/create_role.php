@@ -105,89 +105,123 @@
                         <?php endif; ?>
 
                         <?php
-                        $groupedModules = [];
-
+                        $modulesByParent = [];
                         foreach ($modules as $module) {
-                            $groupName = $module['parent_name'] ?: 'Other Pages';
-                            $groupedModules[$groupName][] = $module;
+                            $parentId = $module['parent_id'] ?? '';
+                            if ($parentId === 0 || $parentId === '0') {
+                                $parentId = '';
+                            }
+                            $modulesByParent[(string) $parentId][] = $module;
+                        }
+
+                        $orderedModules = [];
+                        $appendModules = function ($parentId = '', $depth = 0, $ancestorIds = []) use (
+                            &$appendModules,
+                            &$orderedModules,
+                            $modulesByParent
+                        ) {
+                            foreach ($modulesByParent[(string) $parentId] ?? [] as $module) {
+                                $moduleId = (string) $module['module_id'];
+                                $module['_depth'] = $depth;
+                                $module['_ancestor_ids'] = $ancestorIds;
+                                $module['_has_children'] = !empty($modulesByParent[$moduleId]);
+                                $orderedModules[] = $module;
+
+                                $childAncestors = $ancestorIds;
+                                $childAncestors[] = $moduleId;
+                                $appendModules($moduleId, $depth + 1, $childAncestors);
+                            }
+                        };
+                        $appendModules();
+
+                        $permissionIdsByModule = [];
+                        foreach ($permissions as $permissionRow) {
+                            $moduleKey = (string) $permissionRow['module_id'];
+                            $actionKey = strtolower((string) $permissionRow['action_name']);
+
+                            if (!isset($permissionIdsByModule[$moduleKey][$actionKey])) {
+                                $permissionIdsByModule[$moduleKey][$actionKey] =
+                                    $permissionRow['permission_id'];
+                            }
                         }
                         ?>
 
-                        <?php foreach ($groupedModules as $groupName => $groupModules): ?>
+                        <div class="table-responsive permission-hierarchy">
+                            <table class="table table-bordered table-striped align-middle mb-3">
+                                <thead>
+                                    <tr>
+                                        <th>Module / Page</th>
+                                        <th class="text-center">View</th>
+                                        <th class="text-center">Add</th>
+                                        <th class="text-center">Edit</th>
+                                        <th class="text-center">Delete</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($orderedModules as $module): ?>
+                                        <?php $moduleId = (string) $module['module_id']; ?>
+                                        <?php
+                                        $moduleRoute = strtolower(trim(trim((string) ($module['route'] ?? ''), '/')));
+                                        $isDashboard = strtolower(trim((string) ($module['module_key'] ?? ''))) === 'dashboard'
+                                            || $moduleRoute === 'dashboard';
+                                        ?>
+                                        <tr
+                                            class="module-row <?= $module['_has_children'] ? 'module-parent' : '' ?>"
+                                            data-module-id="<?= esc($moduleId, 'attr') ?>"
+                                            data-ancestor-ids="<?= esc(implode(',', $module['_ancestor_ids']), 'attr') ?>"
+                                        >
+                                            <td style="padding-left: <?= 12 + ($module['_depth'] * 22) ?>px">
+                                                <?php if ($module['_has_children']): ?>
+                                                    <input
+                                                        type="checkbox"
+                                                        class="group-checkbox"
+                                                        data-module-id="<?= esc($moduleId, 'attr') ?>"
+                                                        aria-label="<?= esc('Select permissions for ' . $module['module_name'] . ' and its child pages', 'attr') ?>"
+                                                        title="Select permissions for this module and its child pages"
+                                                    >
+                                                <?php endif; ?>
+                                                <span><?= esc($module['module_name']) ?></span>
+                                            </td>
 
-                            <div class="panel panel-default mb-3">
-                                <div class="panel-heading"
-                                     style="cursor:pointer"
-                                     onclick="toggleGroup(this)">
-
-                                    <label style="margin:0;cursor:pointer">
-                                        <input type="checkbox"
-                                               class="group-checkbox"
-                                               onclick="event.stopPropagation(); toggleGroupPermissions(this)">
-                                        <?= esc($groupName) ?>
-                                    </label>
-
-                                    <span class="pull-right">
-                                        <i class="fa fa-chevron-down"></i>
-                                    </span>
-                                </div>
-
-                                <div class="panel-body group-content"
-                                     style="display:block;padding:0">
-
-                                    <div class="table-responsive">
-                                        <table class="table table-bordered table-striped mb-0">
-                                            <thead>
-                                                <tr>
-                                                    <th>Page</th>
-                                                    <th class="text-center">View</th>
-                                                    <th class="text-center">Add</th>
-                                                    <th class="text-center">Edit</th>
-                                                    <th class="text-center">Delete</th>
-                                                </tr>
-                                            </thead>
-
-                                            <tbody>
-                                                <?php foreach ($groupModules as $module): ?>
-                                                    <tr>
-                                                        <td><?= esc($module['module_name']) ?></td>
-
-                                                        <?php foreach (['view', 'add', 'edit', 'delete'] as $action): ?>
-                                                            <td class="text-center">
-                                                                <?php
-                                                                $permissionId = null;
-
-                                                                foreach ($permissions as $permission) {
-                                                                    if (
-                                                                        $permission['module_id'] == $module['module_id'] &&
-                                                                        $permission['action_name'] == $action
-                                                                    ) {
-                                                                        $permissionId = $permission['permission_id'];
-                                                                        break;
-                                                                    }
-                                                                }
-                                                                ?>
-
-                                                                <?php if ($permissionId): ?>
-                                                                    <input type="checkbox"
-                                                                           class="permission-checkbox"
-                                                                           name="permissions[]"
-                                                                           value="<?= $permissionId ?>"
-                                                                           <?= in_array((int)$permissionId, $assignedPermissions) ? 'checked' : '' ?>>
-                                                                <?php else: ?>
-                                                                    -
-                                                                <?php endif; ?>
-                                                            </td>
-                                                        <?php endforeach; ?>
-                                                    </tr>
-                                                <?php endforeach; ?>
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                </div>
-                            </div>
-
-                        <?php endforeach; ?>
+                                            <?php foreach (['view', 'add', 'edit', 'delete'] as $action): ?>
+                                                <?php $permissionId = $permissionIdsByModule[$moduleId][$action] ?? null; ?>
+                                                <td class="text-center">
+                                                    <?php if ($permissionId): ?>
+                                                        <?php if ($isDashboard): ?>
+                                                            <input
+                                                                type="checkbox"
+                                                                class="permission-checkbox dashboard-permission-checkbox"
+                                                                value="<?= esc((string) $permissionId, 'attr') ?>"
+                                                                data-module-id="<?= esc($moduleId, 'attr') ?>"
+                                                                checked
+                                                                disabled
+                                                                title="Dashboard permission cannot be removed"
+                                                            >
+                                                            <input
+                                                                type="hidden"
+                                                                name="permissions[]"
+                                                                value="<?= esc((string) $permissionId, 'attr') ?>"
+                                                            >
+                                                        <?php else: ?>
+                                                            <input
+                                                                type="checkbox"
+                                                                class="permission-checkbox"
+                                                                name="permissions[]"
+                                                                value="<?= esc((string) $permissionId, 'attr') ?>"
+                                                                data-module-id="<?= esc($moduleId, 'attr') ?>"
+                                                                <?= in_array((int) $permissionId, $assignedPermissions, true) ? 'checked' : '' ?>
+                                                            >
+                                                        <?php endif; ?>
+                                                    <?php else: ?>
+                                                        <span class="text-muted">-</span>
+                                                    <?php endif; ?>
+                                                </td>
+                                            <?php endforeach; ?>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
 
                         <?php if ($canEditRole): ?>
                             <button type="submit" class="btn btn-success">
@@ -279,41 +313,74 @@
     </div>
 </div>
 
+<style>
+    .permission-hierarchy .module-parent {
+        background-color: #f5f7fa;
+        font-weight: 600;
+    }
+
+    .permission-hierarchy .group-checkbox {
+        margin-right: 8px;
+        vertical-align: middle;
+    }
+</style>
+
 <script>
 function setAllPermissions(checked) {
     document.querySelectorAll('.permission-checkbox').forEach(function(box) {
-        box.checked = checked;
+        if (!box.disabled) {
+            box.checked = checked;
+        }
     });
 
     updateGroupCheckboxes();
 }
 
 function toggleGroupPermissions(groupCheckbox) {
-    const panel = groupCheckbox.closest('.panel');
-    panel.querySelectorAll('.permission-checkbox').forEach(function(box) {
-        box.checked = groupCheckbox.checked;
+    getBranchPermissionCheckboxes(groupCheckbox.dataset.moduleId).forEach(function(box) {
+        if (!box.disabled) {
+            box.checked = groupCheckbox.checked;
+        }
     });
 
     updateGroupCheckboxes();
 }
 
-function toggleGroup(heading) {
-    const content = heading.nextElementSibling;
-    content.style.display = content.style.display === 'none' ? 'block' : 'none';
+function getBranchPermissionCheckboxes(moduleId) {
+    const checkboxes = [];
+
+    document.querySelectorAll('.module-row').forEach(function(row) {
+        const ancestors = row.dataset.ancestorIds
+            ? row.dataset.ancestorIds.split(',')
+            : [];
+
+        if (row.dataset.moduleId === moduleId || ancestors.includes(moduleId)) {
+            row.querySelectorAll('.permission-checkbox').forEach(function(box) {
+                checkboxes.push(box);
+            });
+        }
+    });
+
+    return checkboxes;
 }
 
 function updateGroupCheckboxes() {
-    document.querySelectorAll('.panel').forEach(function(panel) {
-        const groupCheckbox = panel.querySelector('.group-checkbox');
-        if (!groupCheckbox) return;
+    document.querySelectorAll('.group-checkbox').forEach(function(groupCheckbox) {
+        const boxes = getBranchPermissionCheckboxes(groupCheckbox.dataset.moduleId);
+        const checkedCount = boxes.filter(function(box) {
+            return box.checked;
+        }).length;
 
-        const boxes = panel.querySelectorAll('.permission-checkbox');
-
-        groupCheckbox.checked =
-            boxes.length > 0 &&
-            Array.from(boxes).every(box => box.checked);
+        groupCheckbox.checked = boxes.length > 0 && checkedCount === boxes.length;
+        groupCheckbox.indeterminate = checkedCount > 0 && checkedCount < boxes.length;
     });
 }
+
+document.querySelectorAll('.group-checkbox').forEach(function(box) {
+    box.addEventListener('change', function() {
+        toggleGroupPermissions(box);
+    });
+});
 
 document.querySelectorAll('.permission-checkbox').forEach(function(box) {
     box.addEventListener('change', updateGroupCheckboxes);

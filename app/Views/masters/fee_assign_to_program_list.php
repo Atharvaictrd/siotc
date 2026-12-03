@@ -12,21 +12,21 @@
 $fee_search_key=array();
 
 
-if(!empty($_POST['class'])){
-$fee_search_key[]="class = '".($_POST['class'] ?? '')."'";
+if($_POST['class']!=''){
+$fee_search_key[]="class = '".$_POST['class']."'";
 }
 
 
 if(!empty($_POST['sem'])){
-$fee_search_key[]="sem = '".($_POST['sem'] ?? '')."'";
+$fee_search_key[]="sem = '".$_POST['sem']."'";
 }
 
 if(!empty($_POST['session'])){
-$fee_search_key[]="session = '".($_POST['session'] ?? '')."'";
+$fee_search_key[]="session = '".$_POST['session']."'";
 }
 
 if(!empty($_POST['category'])){
-$fee_search_key[]="category = '".($_POST['category'] ?? '')."'";
+$fee_search_key[]="category = '".$_POST['category']."'";
 }
 
 
@@ -36,8 +36,8 @@ if(!empty($fee_search_key)){
 }
 
 
-if (!isset($key)) {
-    $key = '';
+if($key==' AND () '){
+$key='';
 }
 if(isset($_POST['search'])){
     // echo "<script>alert('click')</script>";
@@ -86,7 +86,6 @@ if(isset($_POST['search'])){
 <?php
 $db = \Config\Database::connect();
 $class_query = $db->query("SELECT * FROM class");
-$category_query = $db->query("SELECT * FROM student_category ORDER BY category_id ASC");
 ?>
 <select class="form-control" name="class">
     <option value="">--Program--</option>
@@ -131,14 +130,10 @@ foreach ($class_query->getResult() as $row) {
 <label class="col-lg-1 col-form-label form-label" for="Category">Category: </label>
 <div class="col-lg-2">
 <select name="category" id="category" class="form-control" >
-    <option value="">Select Category</option>
-    <?php foreach ($category_query->getResult() as $category_row): ?>
-        <option value="<?= esc($category_row->category); ?>"
-            <?= (($_POST['category'] ?? '') === $category_row->category) ? 'selected' : ''; ?>>
-            <?= esc($category_row->category); ?>
-        </option>
-    <?php endforeach; ?>
-</select>
+       
+            <option value="<?php echo $c2;?>" selected><?php echo $c2;?></option>
+         
+            </select>
 </div>
 <label class="col-lg-1 col-form-label form-label mt-4" for="reference_name">Session :  </label>
 <div class="col-lg-2 mt-4">
@@ -146,6 +141,18 @@ foreach ($class_query->getResult() as $row) {
 <option value="<?= $_SESSION['session_year']; ?>" selected><?= $_SESSION['session_year']; ?></option>
 </select>
 </div>
+<label class="col-lg-1 col-form-label form-label mt-4" for="gender">
+    Gender :
+</label>
+
+<div class="col-lg-2 mt-4">
+    <select class="form-control" name="gender" id="gender">
+        <option value="">Select Gender</option>
+        <option value="Male" <?= ($fee_program_row->gender ?? '') == 'Male' ? 'selected' : '' ?>>Male</option>
+        <option value="Female" <?= ($fee_program_row->gender ?? '') == 'Female' ? 'selected' : '' ?>>Female</option>
+    </select>
+</div>
+
 </div>
 <div class="form-group row mb-3">
 <div class="col-lg-4"></div>
@@ -220,20 +227,16 @@ $count++;
 						
 						<tr>
 						    <td align="center">
-            <?php if ($canEdit): ?>
 			<a title="Edit" href="<?=base_url();?>masters/edit_fee_program_list/<?=$row->fee_assign_id;?>" style="margin-right: 5px">
               <span class="fa fa-edit fw-fa" style="font-size: 1rem;color: #00acac;"></span>
               </a>
-            <?php endif; ?>
-            <?php if ($canDelete): ?>
+             
               <a title="Remove" href="<?=base_url();?>masters/delete_fee_assign_to_program_list/<?=$row->fee_assign_id;?>"  
               onclick="if (confirm('Are you sure You want to delete.?')){return true;}else{event.stopPropagation(); event.preventDefault();};" 
               >
               <span class="fa fa-trash fw-fa" style="    font-size: 1rem;
     color: red;"></span>
-              </a>
-            <?php endif; ?>
-              </td>
+              </a></td>
 						    <td align="center"><span class="style5" ><?php echo $count;?></span></td>
 							<td  align="center"><?=$row->class;?></td>
 							<td  align="center"><?=$row->sem;?></td>

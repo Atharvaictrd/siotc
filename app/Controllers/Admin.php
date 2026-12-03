@@ -1238,6 +1238,19 @@ public function prospectus()
         }
 
         $validPermissionIds = $this->getAssignablePermissionIds();
+        $dashboardPermissionIds = array_values(array_intersect(
+            $this->getPermanentDashboardPermissionIds(),
+            $validPermissionIds
+        ));
+        $editableIds = array_values(array_unique(array_merge(
+            $editableIds,
+            $dashboardPermissionIds
+        )));
+        $selectedIds = array_values(array_unique(array_merge(
+            $selectedIds,
+            $dashboardPermissionIds
+        )));
+
         if (
             array_diff($editableIds, $validPermissionIds) !== []
             || array_diff($selectedIds, $editableIds) !== []
@@ -2017,7 +2030,6 @@ public function prospectus()
     public function create_role()
     {
         $roleId = $this->request->getGet('role_id');
-        $feesReportModuleIds = $this->getFeesReportModuleIds();
         $permission = new \App\Libraries\PermissionService($this->db);
         $userId = session()->get('adminloggedid');
 
@@ -2029,23 +2041,11 @@ public function prospectus()
             ->get()
             ->getResultArray();
 
-        // Active pages with parent names
-        // Active pages excluding User Management
-        $moduleQuery = $this->db->table('modules m')
-            ->select('m.module_id, m.module_name, m.route, m.parent_id, p.module_name AS parent_name')
-            ->join('modules p', 'p.module_id = m.parent_id', 'left')
-            ->groupStart()
-            ->where('m.route IS NOT NULL', null, false);
-
-        if ($feesReportModuleIds !== []) {
-            $moduleQuery->orWhereIn('m.module_id', $feesReportModuleIds);
-        }
-
-        $data['modules'] = $moduleQuery
-            ->groupEnd()
-            ->where('m.status', 1)
-            ->orderBy('m.sort_order', 'ASC')
-            ->orderBy('m.module_id', 'ASC')
+        $data['modules'] = $this->db->table('modules')
+            ->select('module_id, module_name, module_key, route, parent_id, sort_order')
+            ->where('status', 1)
+            ->orderBy('sort_order', 'ASC')
+            ->orderBy('module_id', 'ASC')
             ->get()
             ->getResultArray();
 
@@ -2208,6 +2208,11 @@ public function prospectus()
             return redirect()->back()
                 ->with('error', 'Please select a valid role.');
         }
+
+        $permissionIds = array_values(array_unique(array_merge(
+            $permissionIds,
+            $this->getPermanentDashboardPermissionIds()
+        )));
 
         // Validate submitted permission IDs
         if (!empty($permissionIds)) {
@@ -2525,13 +2530,21 @@ public function prospectus()
                 ->with('error', 'User not found.');
         }
 
-        // Active roles (Super Admin role excluded)
-        $data['roles'] = $this->db->table('roles')
+        $data['canAssignSuperAdmin'] = $this->canAssignSuperAdminRole();
+
+        $roleQuery = $this->db->table('roles')
             ->where('status', 1)
-            ->where('role_name !=', 'Super Admin')
-            ->orderBy('role_name', 'ASC')
-            ->get()
-            ->getResultArray();
+            ->orderBy('role_name', 'ASC');
+        $data['roles'] = $roleQuery->get()->getResultArray();
+
+        if (!$data['canAssignSuperAdmin']) {
+            $data['roles'] = array_values(array_filter(
+                $data['roles'],
+                static function ($role) {
+                    return strcasecmp(trim((string) $role['role_name']), 'Super Admin') !== 0;
+                }
+            ));
+        }
 
         // Current role
         $userRole = $this->db->table('user_roles')
@@ -2685,6 +2698,19 @@ public function prospectus()
         }
 
         $validPermissionIds = $this->getAssignablePermissionIds();
+        $dashboardPermissionIds = array_values(array_intersect(
+            $this->getPermanentDashboardPermissionIds(),
+            $validPermissionIds
+        ));
+        $editableIds = array_values(array_unique(array_merge(
+            $editableIds,
+            $dashboardPermissionIds
+        )));
+        $selectedIds = array_values(array_unique(array_merge(
+            $selectedIds,
+            $dashboardPermissionIds
+        )));
+
         if (
             array_diff($editableIds, $validPermissionIds) !== []
             || array_diff($selectedIds, $editableIds) !== []
@@ -2706,6 +2732,7 @@ public function prospectus()
                 ->with('error', 'Email already exists.');
         }
 
+        $canAssignSuperAdmin = $this->canAssignSuperAdminRole();
         $newRole = null;
         if ($roleId !== null && $roleId !== '') {
             if (!is_scalar($roleId) || !ctype_digit((string) $roleId) || (int) $roleId < 1) {
@@ -2717,11 +2744,16 @@ public function prospectus()
             $role = $this->db->table('roles')
                 ->where('role_id', $roleId)
                 ->where('status', 1)
-                ->where('role_name !=', 'Super Admin')
                 ->get()
                 ->getRowArray();
 
-            if (!$role) {
+            if (
+                !$role
+                || (
+                    !$canAssignSuperAdmin
+                    && strcasecmp(trim((string) $role['role_name']), 'Super Admin') === 0
+                )
+            ) {
                 return redirect()->back()
                     ->withInput()
                     ->with('error', 'Invalid role selected.');
@@ -2963,6 +2995,55 @@ public function prospectus()
 
         return redirect()->to(base_url('create_user'))
             ->with('success', 'User deleted successfully.');
+    }
+
+    private function getPermanentDashboardPermissionIds(): array
+    {
+        $permissions = $this->db->table('permissions p')
+            ->select('p.permission_id, p.action_name')
+            ->join('modules m', 'm.module_id = p.module_id')
+            ->where('m.status', 1)
+            ->groupStart()
+                ->where('m.module_key', 'dashboard')
+                ->orWhereIn('m.route', ['dashboard', '/dashboard'])
+            ->groupEnd()
+            ->get()
+            ->getResultArray();
+
+        $dashboardActions = ['view', 'add', 'edit', 'delete'];
+        $permissionIds = [];
+        foreach ($permissions as $permission) {
+            if (in_array(strtolower(trim((string) $permission['action_name'])), $dashboardActions, true)) {
+                $permissionIds[] = (int) $permission['permission_id'];
+            }
+        }
+
+        return array_values(array_unique($permissionIds));
+    }
+
+    private function canAssignSuperAdminRole(): bool
+    {
+        $userId = session()->get('adminloggedid');
+        if ($userId === null || $userId === '') {
+            return false;
+        }
+
+        $user = $this->db->table('user')
+            ->select('usertype')
+            ->where('user_id', $userId)
+            ->get()
+            ->getRowArray();
+        $userType = strtolower(preg_replace(
+            '/[\s_-]+/',
+            '',
+            (string) ($user['usertype'] ?? '')
+        ));
+
+        return (string) $userId === '1'
+            || $userType === 'superadmin'
+            || strtolower((string) session()->get('adminloggedname')) === 'superadmin'
+            || strcasecmp((string) session()->get('role_name'), 'Super Admin') === 0
+            || (new \App\Libraries\PermissionService($this->db))->isSuperAdmin($userId);
     }
 
     private function getFeesReportModuleId(): ?int

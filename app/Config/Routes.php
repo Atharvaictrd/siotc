@@ -8,6 +8,9 @@ use CodeIgniter\Router\RouteCollection;
  $routes->get('Home/getNextEnquiryNo', 'Home::getNextEnquiryNo');
  $routes->get('Home/getNextProsNo', 'Home::getNextProsNo');
     $routes->get('/', 'Home::index');
+ $routes->get('/logs', 'ActivityLogs::index', [
+     'filter' => ['isAdminLoggedin', 'isSuperAdmin']
+ ]);
     $routes->get('/cron_todays_collection', 'CronController::cron_todays_collection');
     $routes->get('/cron_todays_enquiry', 'CronController::cron_todays_enquiry');
     $routes->post('/loginsubmit', 'Admin::loginsubmit', ['as' => 'admin.loginsubmit']);

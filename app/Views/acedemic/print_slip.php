@@ -1,8 +1,8 @@
 ﻿<?php
-$action = ($_GET['action'] ?? '');
- $id= ($_GET['id'] ?? '');
+$action = $_GET['action'];
+ $id= $_GET['id'];
 if($action =='preview'){
-  $id= ($_GET['id'] ?? '');
+  $id= $_GET['id'];
      $db  = \Config\Database::connect();
    $data_query  = $db->query("SELECT * FROM  fees_collection WHERE ID='".$id."'");
 	 foreach ($data_query->getResult() as $Data) {
@@ -83,22 +83,46 @@ border:1px solid #000000;
     margin-left:100px;
 }
 
- @media print {
-            /* Forces a page break before the element */
-            .page-break-before {
-                page-break-before: always;
-            }
+@media print {
 
-            /* Forces a page break after the element */
-            .page-break-after {
-                page-break-after: always;
-            }
+    @page {
+        size: A4 portrait;
+        margin: 5mm;
+    }
+    
 
-            /* Prevents page breaks inside the element */
-            .no-break {
-                page-break-inside: avoid;
-            }
-        }
+    body {
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    .table1 {
+        margin-left: auto !important;
+        margin-right: auto !important;
+        margin-top: 0 !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
+
+    .page-break-before {
+        page-break-before: always;
+    }
+
+    .page-break-after {
+        page-break-after: always;
+    }
+
+    .no-break,
+    .created-printed-row {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
+        .second-receipt {
+        margin-top: 25px !important;
+    }
+}
+
+
 </style>
 </head>
 
@@ -194,7 +218,23 @@ border:1px solid #000000;
                   <td colspan="3" height="35" valign="middle">&nbsp;&nbsp;&nbsp;<strong><?php echo 'By '.$Data->amount_type;?></strong></span> </td>
                 </tr>
     			<tr>
-                  
+                  <tr class="created-printed-row">
+    <td colspan="3" style="padding:8px;">
+        <table width="100%" style="border:0;">
+            <tr>
+                <td align="left" style="border:0; white-space:nowrap;">
+                    <strong>Created By :</strong>
+                    <?php echo $Data->user_id; ?>
+                </td>
+
+                <td align="right" style="border:0; white-space:nowrap;">
+                    <strong>Printed By :</strong>
+                    <?php echo $_SESSION['adminloggedname'] ?? 'N/A'; ?>
+                </td>
+            </tr>
+        </table>
+    </td>
+</tr>
                 </tr>
             </table></td>
           </tr>
@@ -232,7 +272,7 @@ elseif($num_rows>=8){
 } 
 ?>
 <!--2nd Receipt-->
-<table width="<?=$table_w;?>" class="table1" style="margin-top: 10px;">
+<table width="<?=$table_w;?>" class="table1 second-receipt" style="margin-top: 10px;">
     <tr>
         <td style="border: 1px solid;">
     
@@ -319,9 +359,24 @@ elseif($num_rows>=8){
     			<tr>
                   <td colspan="3" height="35" valign="middle">&nbsp;&nbsp;&nbsp;<strong><?php echo 'By '.$Data->amount_type;?></strong></span> </td>
                 </tr>
-    			<tr>
-                  
-                </tr>
+                  <tr class="created-printed-row">
+    <td colspan="3" style="padding:8px;">
+        <table width="100%" style="border:0;">
+            <tr>
+                <td align="left" style="border:0; white-space:nowrap;">
+                    <strong>Created By :</strong>
+                    <?php echo $Data->user_id; ?>
+                </td>
+
+                <td align="right" style="border:0; white-space:nowrap;">
+                    <strong>Printed By :</strong>
+                    <?php echo $_SESSION['adminloggedname'] ?? 'N/A'; ?>
+                </td>
+            </tr>
+        </table>
+    </td>
+</tr>
+          
             </table></td>
           </tr>
           <!--<tr>-->

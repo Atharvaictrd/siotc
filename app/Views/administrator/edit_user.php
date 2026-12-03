@@ -100,9 +100,6 @@
                             <option value="">No Role / Custom Permissions</option>
 
                             <?php foreach ($roles as $role): ?>
-
-                                <?php if (strtolower(trim($role['role_name'])) === 'super admin') continue; ?>
-
                                 <option value="<?= $role['role_id'] ?>"
                                     <?= (isset($selectedRole) && $selectedRole == $role['role_id']) ? 'selected' : '' ?>>
                                     <?= esc($role['role_name']) ?>
@@ -124,17 +121,26 @@
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h5>Individual Permissions</h5>
 
-                    <div>
+                    <div class="d-flex align-items-center flex-wrap" style="margin-left:12px;">
+                        <label style="margin:0 10px 0 0; white-space:nowrap;">
+                            <input type="checkbox"
+                                   id="select-all-permissions"
+                                   aria-label="Select all permissions"
+                                   style="margin-right:4px; vertical-align:middle;"
+                                   onchange="setAllPermissions(this.checked)">
+                            Select all permissions
+                        </label>
                         <button type="button"
-                                class="btn btn-sm btn-success"
-                                onclick="selectAllPermissions(true)">
-                            Select All
+                                class="btn btn-sm btn-outline-danger"
+                                style="margin-right:8px;"
+                                onclick="setAllPermissions(false)">
+                            Clear permissions
                         </button>
-
                         <button type="button"
-                                class="btn btn-sm btn-danger"
-                                onclick="selectAllPermissions(false)">
-                            Clear All
+                                id="toggle-all-groups"
+                                class="btn btn-sm btn-outline-secondary"
+                                onclick="toggleAllGroups()">
+                            Expand all groups
                         </button>
                     </div>
                 </div>
@@ -176,132 +182,234 @@
                     return implode(' > ', $path);
                 };
 
-                $isFeesReportBranch = function ($module) use ($moduleMap) {
-                    $current = $module;
-
-                    while ($current !== null) {
-                        if (($current['module_key'] ?? '') === 'fees_report') {
-                            return true;
-                        }
-
-                        $parentId = (int) ($current['parent_id'] ?? 0);
-                        $current = $moduleMap[$parentId] ?? null;
-                    }
-
-                    return false;
-                };
-
                 $groupedModules = [];
+                $feesReportChildren = [];
+                $reportPageChildren = [];
 
                 foreach ($modules as $module) {
+                    $parentId = (int) ($module['parent_id'] ?? 0);
 
-                    $groupName = !empty($module['parent_name'])
-                        ? $module['parent_name']
-                        : 'Other Modules';
+                    if (
+                        isset($moduleMap[$parentId]) &&
+                        ($moduleMap[$parentId]['module_key'] ?? '') === 'fees_report' &&
+                        isset($permissionMap[$module['module_id']])
+                    ) {
+                        $feesReportChildren[] = $module;
+                    }
 
-                    $groupedModules[$groupName][] = $module;
+                    if (
+                        isset($moduleMap[$parentId]) &&
+                        ($moduleMap[$parentId]['module_key'] ?? '') === 'fees_report_page' &&
+                        isset($permissionMap[$module['module_id']])
+                    ) {
+                        $reportPageChildren[] = $module;
+                    }
+                }
+
+                foreach ($modules as $module) {
+                    if (
+                        ($module['module_key'] ?? '') === 'dashboard' ||
+                        empty($module['route'])
+                    ) {
+                        continue;
+                    }
+
+                    $moduleId = (int) $module['module_id'];
+                    $parentId = (int) ($module['parent_id'] ?? 0);
+                    $rootId = $moduleId;
+
+                    while ($parentId > 0 && isset($moduleMap[$parentId])) {
+                        $rootId = $parentId;
+                        $parentId = (int) ($moduleMap[$parentId]['parent_id'] ?? 0);
+                    }
+
+                    if (!isset($moduleMap[$rootId])) {
+                        continue;
+                    }
+
+                    $groupedModules[$moduleMap[$rootId]['module_name']][] = $module;
+                }
+
+                foreach ($groupedModules as $groupName => $groupModules) {
+                    $branchGroups = [];
+
+                    foreach ($groupModules as $module) {
+                        $branchId = (int) $module['module_id'];
+                        $parentId = (int) ($module['parent_id'] ?? 0);
+
+                        while (
+                            $parentId > 0 &&
+                            isset($moduleMap[$parentId]) &&
+                            (int) ($moduleMap[$parentId]['parent_id'] ?? 0) !== 0
+                        ) {
+                            $branchId = $parentId;
+                            $parentId = (int) ($moduleMap[$parentId]['parent_id'] ?? 0);
+                        }
+
+                        $branchGroups[$branchId][] = $module;
+                    }
+
+                    foreach ($branchGroups as $branchId => $branchModules) {
+                        $branchModuleMap = [];
+                        foreach ($branchModules as $branchModule) {
+                            $branchModuleMap[(int) $branchModule['module_id']] = $branchModule;
+                        }
+
+                        $orderedBranchModules = [];
+                        $addedModuleIds = [];
+                        $visitingModuleIds = [];
+                        $addModuleWithParent = function ($branchModule) use (
+                            &$addModuleWithParent,
+                            &$orderedBranchModules,
+                            &$addedModuleIds,
+                            &$visitingModuleIds,
+                            $branchModuleMap
+                        ) {
+                            $moduleId = (int) $branchModule['module_id'];
+                            if (isset($addedModuleIds[$moduleId]) || isset($visitingModuleIds[$moduleId])) {
+                                return;
+                            }
+
+                            $visitingModuleIds[$moduleId] = true;
+                            $parentId = (int) ($branchModule['parent_id'] ?? 0);
+                            if (isset($branchModuleMap[$parentId])) {
+                                $addModuleWithParent($branchModuleMap[$parentId]);
+                            }
+
+                            unset($visitingModuleIds[$moduleId]);
+                            $addedModuleIds[$moduleId] = true;
+                            $orderedBranchModules[] = $branchModule;
+                        };
+
+                        foreach ($branchModules as $branchModule) {
+                            $addModuleWithParent($branchModule);
+                        }
+
+                        $branchGroups[$branchId] = $orderedBranchModules;
+                    }
+
+                    $groupedModules[$groupName] = $branchGroups;
                 }
 
                 $actions = ['view', 'add', 'edit', 'delete'];
                 ?>
 
+                <div class="table-responsive mb-2">
+                    <table class="table table-bordered mb-0">
+                        <thead>
+                            <tr>
+                                <th>Module / Page</th>
+                                <?php foreach ($actions as $action): ?>
+                                    <th class="text-center"><?= ucfirst($action) ?></th>
+                                <?php endforeach; ?>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($modules as $module): ?>
+                                <?php if (($module['module_key'] ?? '') === 'dashboard'): ?>
+                                    <tr>
+                                        <td><?= esc($module['module_name']) ?></td>
+                                        <?php foreach ($actions as $action): ?>
+                                            <td class="text-center">
+                                                <?php if (isset($permissionMap[$module['module_id']][$action])): ?>
+                                                    <?php $permissionId = (int) $permissionMap[$module['module_id']][$action]; ?>
+                                                    <input type="hidden" name="permission_ids[]" value="<?= $permissionId ?>">
+                                                    <input type="hidden" name="permissions[]" value="<?= $permissionId ?>">
+                                                    <input type="checkbox"
+                                                           class="dashboard-permission-locked"
+                                                           value="<?= $permissionId ?>"
+                                                           checked
+                                                           disabled
+                                                           aria-label="<?= esc($module['module_name'] . ' ' . ucfirst($action), 'attr') ?>">
+                                                <?php else: ?>
+                                                    <span class="text-muted">-</span>
+                                                <?php endif; ?>
+                                            </td>
+                                        <?php endforeach; ?>
+                                    </tr>
+                                <?php endif; ?>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+
                 <?php if (!empty($groupedModules)): ?>
-
                     <?php foreach ($groupedModules as $groupName => $groupModules): ?>
-
-                        <div class="card mb-3 permission-group">
-
-                            <div class="card-header bg-light">
+                        <div class="panel panel-default permission-group mb-2">
+                            <div class="panel-heading" style="cursor:pointer" onclick="togglePermissionGroup(this)">
+                                <i class="fa fa-folder text-warning"></i>
                                 <strong><?= esc($groupName) ?></strong>
+                                <span class="pull-right">
+                                    <label style="font-weight:normal; margin:0 4px 0 8px; white-space:nowrap;"
+                                           onclick="event.stopPropagation()">
+                                        <input type="checkbox"
+                                               class="group-select-all"
+                                               aria-label="Select all permissions for <?= esc($groupName, 'attr') ?>"
+                                               style="margin-right:4px; vertical-align:middle;"
+                                               onchange="selectPermissionGroup(this)">
+                                        Select all
+                                    </label>
+                                    &nbsp;
+                                    <i class="fa fa-chevron-down group-arrow"></i>
+                                </span>
                             </div>
 
-                            <div class="card-body">
-
+                            <div class="panel-body group-content" style="display:none;padding:0">
                                 <div class="table-responsive">
-
-                                    <table class="table table-bordered align-middle">
-
+                                    <table class="table table-bordered table-striped mb-0">
                                         <thead>
                                             <tr>
-                                                <th>Module</th>
+                                                <th>Module / Page</th>
                                                 <?php foreach ($actions as $action): ?>
-                                                    <th class="text-center">
-                                                        <?= ucfirst($action) ?>
-                                                    </th>
+                                                    <th class="text-center"><?= ucfirst($action) ?></th>
                                                 <?php endforeach; ?>
                                             </tr>
                                         </thead>
-
                                         <tbody>
-
-                                            <?php foreach ($groupModules as $module): ?>
-
-                                                <tr>
-
-                                                    <td>
-                                                        <?= esc(
-                                                            $isFeesReportBranch($module)
-                                                                ? $getModulePath($module)
-                                                                : $module['module_name']
-                                                        ) ?>
-                                                    </td>
-
-                                                    <?php foreach ($actions as $action): ?>
-
-                                                        <td class="text-center">
-
-                                                            <?php
-                                                            $permissionId =
-                                                                $permissionMap[$module['module_id']][$action] ?? null;
-                                                            ?>
-
-                                                            <?php if ($permissionId): ?>
-
-                                                                <input type="hidden"
-                                                                       name="permission_ids[]"
-                                                                       value="<?= esc($permissionId) ?>">
-                                                                <input type="checkbox"
-                                                                       class="user-permission"
-                                                                       name="permissions[]"
-                                                                       value="<?= $permissionId ?>"
-                                                                       <?= in_array(
-                                                                           (int)$permissionId,
-                                                                           $assignedPermissions,
-                                                                           true
-                                                                       ) ? 'checked' : '' ?>>
-
-                                                            <?php else: ?>
-
-                                                                <span class="text-muted">-</span>
-
-                                                            <?php endif; ?>
-
-                                                        </td>
-
+                                            <?php foreach ($groupModules as $branchModules): ?>
+                                                <?php foreach ($branchModules as $module): ?>
+                                                    <?php
+                                                    $rowsToRender = [$module];
+                                                    if (($module['module_key'] ?? '') === 'fees_report') {
+                                                        $rowsToRender = array_merge(
+                                                            $rowsToRender,
+                                                            $feesReportChildren,
+                                                            $reportPageChildren
+                                                        );
+                                                    }
+                                                    ?>
+                                                    <?php foreach ($rowsToRender as $rowModule): ?>
+                                                        <tr>
+                                                            <td><?= esc($getModulePath($rowModule)) ?></td>
+                                                            <?php foreach ($actions as $action): ?>
+                                                                <td class="text-center">
+                                                                    <?php if (isset($permissionMap[$rowModule['module_id']][$action])): ?>
+                                                                        <?php $permissionId = (int) $permissionMap[$rowModule['module_id']][$action]; ?>
+                                                                        <input type="hidden" name="permission_ids[]" value="<?= $permissionId ?>">
+                                                                        <input type="checkbox"
+                                                                               class="user-permission"
+                                                                               name="permissions[]"
+                                                                               value="<?= $permissionId ?>"
+                                                                               <?= in_array($permissionId, $assignedPermissions, true) ? 'checked' : '' ?>>
+                                                                    <?php else: ?>
+                                                                        <span class="text-muted">-</span>
+                                                                    <?php endif; ?>
+                                                                </td>
+                                                            <?php endforeach; ?>
+                                                        </tr>
                                                     <?php endforeach; ?>
-
-                                                </tr>
-
+                                                <?php endforeach; ?>
                                             <?php endforeach; ?>
-
                                         </tbody>
-
                                     </table>
-
                                 </div>
-
                             </div>
-
                         </div>
-
                     <?php endforeach; ?>
-
                 <?php else: ?>
-
                     <div class="alert alert-warning">
                         No modules available.
                     </div>
-
                 <?php endif; ?>
 
                 <div class="mt-4 text-center">
@@ -326,10 +434,87 @@
 
 <script>
 
-function selectAllPermissions(status) {
+function setAllPermissions(status) {
     document.querySelectorAll('.user-permission').forEach(function(box) {
         box.checked = status;
     });
+    updatePermissionSelectionControls();
+}
+
+function updatePermissionSelectionControls() {
+    const allBoxes = Array.from(document.querySelectorAll('.user-permission'));
+    const checkedCount = allBoxes.filter(function(box) {
+        return box.checked;
+    }).length;
+    const selectAll = document.getElementById('select-all-permissions');
+
+    if (selectAll) {
+        selectAll.checked = allBoxes.length > 0 && checkedCount === allBoxes.length;
+        selectAll.indeterminate = checkedCount > 0 && checkedCount < allBoxes.length;
+    }
+
+    document.querySelectorAll('.permission-group').forEach(function(group) {
+        const boxes = Array.from(group.querySelectorAll('.user-permission'));
+        const selectedCount = boxes.filter(function(box) {
+            return box.checked;
+        }).length;
+        const groupSelectAll = group.querySelector('.group-select-all');
+
+        if (groupSelectAll) {
+            groupSelectAll.checked = boxes.length > 0 && selectedCount === boxes.length;
+            groupSelectAll.indeterminate = selectedCount > 0 && selectedCount < boxes.length;
+        }
+    });
+}
+
+function selectPermissionGroup(checkbox) {
+    const group = checkbox.closest('.permission-group');
+    group.querySelectorAll('.user-permission').forEach(function(box) {
+        box.checked = checkbox.checked;
+    });
+    updatePermissionSelectionControls();
+}
+
+function togglePermissionGroup(heading) {
+    const content = heading.nextElementSibling;
+    const arrow = heading.querySelector('.group-arrow');
+    const isHidden = content.style.display === 'none';
+    content.style.display = isHidden ? 'block' : 'none';
+
+    if (arrow) {
+        arrow.classList.toggle('fa-chevron-down', !isHidden);
+        arrow.classList.toggle('fa-chevron-up', isHidden);
+    }
+    updateExpandAllButton();
+}
+
+function updateExpandAllButton() {
+    const groups = Array.from(document.querySelectorAll('.permission-group'));
+    const button = document.getElementById('toggle-all-groups');
+    if (!button) {
+        return;
+    }
+
+    const allExpanded = groups.length > 0 && groups.every(function(group) {
+        return group.querySelector('.group-content').style.display !== 'none';
+    });
+    button.textContent = allExpanded ? 'Collapse all groups' : 'Expand all groups';
+}
+
+function toggleAllGroups() {
+    const groups = document.querySelectorAll('.permission-group');
+    const shouldExpand = Array.from(groups).some(function(group) {
+        return group.querySelector('.group-content').style.display === 'none';
+    });
+    groups.forEach(function(group) {
+        group.querySelector('.group-content').style.display = shouldExpand ? 'block' : 'none';
+        const arrow = group.querySelector('.group-arrow');
+        if (arrow) {
+            arrow.classList.toggle('fa-chevron-down', !shouldExpand);
+            arrow.classList.toggle('fa-chevron-up', shouldExpand);
+        }
+    });
+    updateExpandAllButton();
 }
 
 function loadRolePermissions(roleId) {
@@ -339,6 +524,7 @@ function loadRolePermissions(roleId) {
     checkboxes.forEach(function(box) {
         box.checked = false;
     });
+    updatePermissionSelectionControls();
 
     if (!roleId) {
         return;
@@ -356,6 +542,7 @@ function loadRolePermissions(roleId) {
             checkboxes.forEach(function(box) {
                 box.checked = permissionIds.includes(parseInt(box.value, 10));
             });
+            updatePermissionSelectionControls();
 
         })
         .catch(error => {
@@ -363,6 +550,12 @@ function loadRolePermissions(roleId) {
             alert('Unable to load role permissions.');
         });
 }
+
+document.querySelectorAll('.user-permission').forEach(function(box) {
+    box.addEventListener('change', updatePermissionSelectionControls);
+});
+updatePermissionSelectionControls();
+updateExpandAllButton();
 
 </script>
 
