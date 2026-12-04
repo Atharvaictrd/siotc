@@ -361,7 +361,17 @@
                                             <tr>
                                                 <th>Module / Page</th>
                                                 <?php foreach ($actions as $action): ?>
-                                                    <th class="text-center"><?= ucfirst($action) ?></th>
+                                                    <th class="text-center">
+                                                        <label style="white-space:nowrap;margin:0;">
+                                                            <input type="checkbox"
+                                                                   class="action-select-all"
+                                                                   data-action="<?= $action ?>"
+                                                                   aria-label="Select all <?= esc(ucfirst($action), 'attr') ?> permissions in this group"
+                                                                   style="margin-right:4px;vertical-align:middle;"
+                                                                   onchange="selectPermissionAction(this)">
+                                                            <?= ucfirst($action) ?>
+                                                        </label>
+                                                    </th>
                                                 <?php endforeach; ?>
                                             </tr>
                                         </thead>
@@ -388,6 +398,7 @@
                                                                         <input type="hidden" name="permission_ids[]" value="<?= $permissionId ?>">
                                                                         <input type="checkbox"
                                                                                class="user-permission"
+                                                                               data-action="<?= $action ?>"
                                                                                name="permissions[]"
                                                                                value="<?= $permissionId ?>"
                                                                                <?= in_array($permissionId, $assignedPermissions, true) ? 'checked' : '' ?>>
@@ -464,7 +475,31 @@ function updatePermissionSelectionControls() {
             groupSelectAll.checked = boxes.length > 0 && selectedCount === boxes.length;
             groupSelectAll.indeterminate = selectedCount > 0 && selectedCount < boxes.length;
         }
+
+        group.querySelectorAll('.action-select-all').forEach(function(actionSelectAll) {
+            const actionBoxes = boxes.filter(function(box) {
+                return box.dataset.action === actionSelectAll.dataset.action;
+            });
+            const actionSelectedCount = actionBoxes.filter(function(box) {
+                return box.checked;
+            }).length;
+
+            actionSelectAll.checked = actionBoxes.length > 0 && actionSelectedCount === actionBoxes.length;
+            actionSelectAll.indeterminate = actionSelectedCount > 0 && actionSelectedCount < actionBoxes.length;
+        });
     });
+}
+
+function selectPermissionAction(checkbox) {
+    const group = checkbox.closest('.permission-group');
+    const action = checkbox.dataset.action;
+
+    group.querySelectorAll('.user-permission').forEach(function(box) {
+        if (box.dataset.action === action) {
+            box.checked = checkbox.checked;
+        }
+    });
+    updatePermissionSelectionControls();
 }
 
 function selectPermissionGroup(checkbox) {

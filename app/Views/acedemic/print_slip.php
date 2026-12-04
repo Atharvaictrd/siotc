@@ -215,7 +215,7 @@ border:1px solid #000000;
                   <td align="right" valign="middle" style="padding-right:20px;"><b><?php echo number_format($sub_total,2);?></b></td>
                 </tr>        
     			<tr>
-                  <td colspan="3" height="35" valign="middle">&nbsp;&nbsp;&nbsp;<strong><?php echo 'By '.$Data->amount_type;?></strong></span> </td>
+                  <td colspan="3" height="35" valign="middle">&nbsp;&nbsp;&nbsp;<strong><?php echo 'By '.$Data->amount_type; if ($Data->amount_type === 'UPI' && !empty($Data->upi_id)) { echo ' | UPI ID: '.esc($Data->upi_id); } ?></strong></span> </td>
                 </tr>
     			<tr>
                   <tr class="created-printed-row">
@@ -357,7 +357,7 @@ elseif($num_rows>=8){
                   <td align="right" valign="middle" style="padding-right:20px;"><b><?php echo number_format($sub_total,2);?></b></td>
                 </tr>        
     			<tr>
-                  <td colspan="3" height="35" valign="middle">&nbsp;&nbsp;&nbsp;<strong><?php echo 'By '.$Data->amount_type;?></strong></span> </td>
+                  <td colspan="3" height="35" valign="middle">&nbsp;&nbsp;&nbsp;<strong><?php echo 'By '.$Data->amount_type; if ($Data->amount_type === 'UPI' && !empty($Data->upi_id)) { echo ' | UPI ID: '.esc($Data->upi_id); } ?></strong></span> </td>
                 </tr>
                   <tr class="created-printed-row">
     <td colspan="3" style="padding:8px;">

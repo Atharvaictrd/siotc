@@ -94,42 +94,71 @@ foreach ($fees_to_program_query->getResult() as $row) {
 <input type="hidden" name="fee_assign_id" value="<?=$fee_assign_id;?>">
 <div class="form-group row mb-3">
 
-<label class="col-lg-1 col-form-label form-label" for="reference_name">Class : <span class="text-danger">*</span> </label>
-<div class="col-lg-3">
-<select class="form-control" name="class" >
-    <option value="">--Program--</option>
-    <?php
-foreach ($class_query->getResult() as $row) {
-    ?>
-    <option value="<?=$row->class;?>" <?php if($fee_program_row->class==$row->class){ echo"selected"; } ?>><?=$row->class;?></option>
-    <?php
-}
-    ?>
-</select>
-</div>
+    <!-- Class -->
+    <label class="col-lg-1 col-form-label form-label">
+        Class : <span class="text-danger">*</span>
+    </label>
 
-<label class="col-lg-1 col-form-label form-label" for="reference_name">Semester: <span class="text-danger">*</span> </label>
-<div class="col-lg-3">
-<select class="form-control" name="sem" >
-    <option value="">Select Semester</option>
-    <?php
-foreach ($program_sem_query->getResult() as $row) {
-    ?>
-    <option value="<?=$row->program_sem;?>"  <?php if($fee_program_row->sem==$row->program_sem){ echo"selected"; } ?>><?=$row->program_sem;?></option>
-    <?php
-}
-    ?>
-   
-</select>
-</div>
+    <div class="col-lg-2">
+        <select class="form-control" name="class">
+            <option value="">--Program--</option>
 
-<label class="col-lg-1 col-form-label form-label" for="reference_name">Session : <span class="text-danger">*</span> </label>
-<div class="col-lg-2">
-<select class="form-control" name="session" id="dropdownYear" >
-    <option value="">Select session</option>
-     <option value="<?=$fee_program_row->session?>" selected><?=$fee_program_row->session?></option>
+            <?php foreach ($class_query->getResult() as $row) { ?>
+                <option value="<?= esc($row->class); ?>"
+                    <?= ($fee_program_row->class == $row->class) ? 'selected' : ''; ?>>
+                    <?= esc($row->class); ?>
+                </option>
+            <?php } ?>
+        </select>
+    </div>
+
+    <!-- Semester -->
+    <label class="col-lg-1 col-form-label form-label">
+        Semester: <span class="text-danger">*</span>
+    </label>
+
+    <div class="col-lg-2">
+        <select class="form-control" name="sem">
+            <option value="">Select Semester</option>
+
+            <?php foreach ($program_sem_query->getResult() as $row) { ?>
+                <option value="<?= esc($row->program_sem); ?>"
+                    <?= ($fee_program_row->sem == $row->program_sem) ? 'selected' : ''; ?>>
+                    <?= esc($row->program_sem); ?>
+                </option>
+            <?php } ?>
+        </select>
+    </div>
+
+    <!-- Session -->
+    <label class="col-lg-1 col-form-label form-label">
+        Session: <span class="text-danger">*</span>
+    </label>
+
+    <div class="col-lg-2">
+        <select class="form-control" name="session" id="dropdownYear">
+
+            <option value="">Select Session</option>
+
+            <option value="<?= esc($fee_program_row->session); ?>" selected>
+                <?= esc($fee_program_row->session); ?>
+            </option>
+
+        </select>
+    </div>
+
+    <!-- Gender -->
+    <label class="col-lg-1 col-form-label form-label">
+        Gender: <span class="text-danger">*</span>
+    </label>
+
+    <div class="col-lg-2">
+<select class="form-control" name="gender" required>
+    <option value="<?= esc($fee_program_row->gender); ?>" selected>
+        <?= esc($fee_program_row->gender); ?>
+    </option>
 </select>
-</div>
+    </div>
 
 </div>
 <div class="form-group row mb-3">

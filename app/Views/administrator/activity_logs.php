@@ -66,15 +66,16 @@
                                         <td><?= esc((string) ($log['module'] ?? '')) ?></td>
                                         <td><?= esc((string) ($log['action'] ?? '')) ?></td>
                                         <td><?= esc((string) ($log['record_id'] ?? '')) ?></td>
-                                        <td><?= esc((string) ($log['description'] ?? '')) ?></td>
+                                        <td><?= esc((string) ($log['summary'] ?? $log['description'] ?? '')) ?></td>
                                         <td>
                                             <button
                                                 type="button"
                                                 class="btn btn-primary btn-sm view-log-details"
                                                 data-user="<?= esc((string) ($log['user_name'] ?? ''), 'attr') ?>"
+                                                data-role="<?= esc((string) ($log['user_role'] ?? ''), 'attr') ?>"
                                                 data-ip="<?= esc((string) ($log['ip_address'] ?? ''), 'attr') ?>"
-                                                data-old="<?= esc((string) ($log['old_data'] ?? ''), 'attr') ?>"
-                                                data-new="<?= esc((string) ($log['new_data'] ?? ''), 'attr') ?>"
+                                                data-summary="<?= esc((string) ($log['summary'] ?? $log['description'] ?? ''), 'attr') ?>"
+                                                data-changes="<?= esc(json_encode($log['change_details'] ?? []), 'attr') ?>"
                                             >View Details</button>
                                         </td>
                                         <td><?= esc((string) ($log['created_at'] ?? '')) ?></td>
@@ -102,12 +103,10 @@
         <h4 class="mb-0">Activity Log Details</h4>
         <button type="button" id="closeLogDetails" class="btn btn-default btn-sm">Close</button>
     </div>
-    <p><strong>Performed By:</strong> <span id="logDetailUser"></span></p>
+    <p><strong>What Happened:</strong> <span id="logDetailSummary"></span></p>
     <p><strong>IP Address:</strong> <span id="logDetailIp"></span></p>
-    <h5>Previous Data</h5>
-    <pre id="logDetailOld" style="white-space:pre-wrap; overflow-wrap:anywhere;"></pre>
-    <h5>New Data</h5>
-    <pre id="logDetailNew" style="white-space:pre-wrap; overflow-wrap:anywhere;"></pre>
+    <h5>Changes</h5>
+    <ul id="logDetailChanges" class="mb-0"></ul>
 </dialog>
 
 <style>
@@ -217,10 +216,23 @@ document.addEventListener('DOMContentLoaded', function () {
     var detailsDialog = document.getElementById('logDetailsDialog');
     document.querySelectorAll('.view-log-details').forEach(function (button) {
         button.addEventListener('click', function () {
-            document.getElementById('logDetailUser').textContent = button.dataset.user || 'N/A';
+            var user = button.dataset.user || 'Unknown User';
+            var role = button.dataset.role || 'Unknown Role';
+            var summary = button.dataset.summary || 'Activity recorded.';
+            var changes = JSON.parse(button.dataset.changes || '[]');
+
+            document.getElementById('logDetailSummary').textContent =
+                user + ' (' + role + '): ' + summary;
             document.getElementById('logDetailIp').textContent = button.dataset.ip || 'N/A';
-            document.getElementById('logDetailOld').textContent = button.dataset.old || 'No previous data';
-            document.getElementById('logDetailNew').textContent = button.dataset.new || 'No new data';
+
+            var changesList = document.getElementById('logDetailChanges');
+            changesList.textContent = '';
+            changes.forEach(function (change) {
+                var item = document.createElement('li');
+                item.textContent = change;
+                changesList.appendChild(item);
+            });
+
             detailsDialog.showModal();
         });
     });

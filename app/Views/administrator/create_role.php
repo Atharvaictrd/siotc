@@ -1,4 +1,3 @@
-
 <?= $this->extend('layout/tempmain') ?>
 <?= $this->section('content') ?>
 
@@ -83,21 +82,160 @@
                     <hr>
 
                     <form method="post" action="<?= base_url('save-role-permissions') ?>"
-                          id="permissionForm">
+                          id="permissionForm" autocomplete="off">
 
                         <?= csrf_field() ?>
 
                         <input type="hidden" name="role_id"
                                value="<?= esc($selectedRole) ?>">
 
+                        <?php
+                        $modulesByParent = [];
+                        $moduleById = [];
+                        foreach ($modules as $module) {
+                            $moduleId = (string) $module['module_id'];
+                            $parentId = (string) (int) ($module['parent_id'] ?? 0);
+                            $moduleById[$moduleId] = $module;
+                            $modulesByParent[$parentId][] = $module;
+                        }
+
+                        $topLevelModules = [];
+                        foreach ($modules as $module) {
+                            $parentId = (string) (int) ($module['parent_id'] ?? 0);
+                            if ($parentId === '0' || !isset($moduleById[$parentId])) {
+                                $topLevelModules[] = $module;
+                            }
+                        }
+
+                        $permissionIdsByModule = [];
+                        foreach ($permissions as $permissionRow) {
+                            $moduleId = (string) $permissionRow['module_id'];
+                            $action = strtolower(trim((string) $permissionRow['action_name']));
+                            $permissionIdsByModule[$moduleId][$action] = (int) $permissionRow['permission_id'];
+                        }
+
+                        $tableActions = ['view', 'add', 'edit', 'delete'];
+                        foreach ($permissions as $permissionRow) {
+                            if (strtolower(trim((string) $permissionRow['action_name'])) === 'export') {
+                                $tableActions[] = 'export';
+                                break;
+                            }
+                        }
+
+                        $collectSectionRows = function ($module, $path = [], $ancestorIds = [], $visited = []) use (
+                            &$collectSectionRows,
+                            $modulesByParent
+                        ) {
+                            $moduleId = (string) $module['module_id'];
+                            if (isset($visited[$moduleId])) {
+                                return [];
+                            }
+
+                            $visited[$moduleId] = true;
+                            $path[] = $module['module_name'];
+                            $rows = [[
+                                'module' => $module,
+                                'path' => $path,
+                                'ancestor_ids' => $ancestorIds,
+                            ]];
+
+                            $childAncestors = $ancestorIds;
+                            $childAncestors[] = $moduleId;
+                            foreach ($modulesByParent[$moduleId] ?? [] as $child) {
+                                $rows = array_merge(
+                                    $rows,
+                                    $collectSectionRows($child, $path, $childAncestors, $visited)
+                                );
+                            }
+
+                            return $rows;
+                        };
+
+                        $hasModulePermissions = function ($module) use ($permissionIdsByModule) {
+                            return !empty($permissionIdsByModule[(string) $module['module_id']]);
+                        };
+
+                        $getSectionActions = function ($rows) use ($permissionIdsByModule, $tableActions) {
+                            $sectionActions = [];
+                            foreach ($rows as $row) {
+                                $moduleId = (string) $row['module']['module_id'];
+                                foreach ($tableActions as $action) {
+                                    if (isset($permissionIdsByModule[$moduleId][$action])) {
+                                        $sectionActions[$action] = true;
+                                    }
+                                }
+                            }
+
+                            return array_keys($sectionActions);
+                        };
+
+                        $renderSectionRows = function ($rows) use (
+                            $permissionIdsByModule,
+                            $assignedPermissions,
+                            $tableActions
+                        ) {
+                            foreach ($rows as $row):
+                                $module = $row['module'];
+                                $moduleId = (string) $module['module_id'];
+                                $moduleRoute = strtolower(trim(trim((string) ($module['route'] ?? ''), '/')));
+                                $isDashboard = strtolower(trim((string) ($module['module_key'] ?? ''))) === 'dashboard'
+                                    || $moduleRoute === 'dashboard';
+                                ?>
+                                <tr
+                                    class="module-row"
+                                    data-module-id="<?= esc($moduleId, 'attr') ?>"
+                                    data-ancestor-ids="<?= esc(implode(',', $row['ancestor_ids']), 'attr') ?>"
+                                >
+                                    <td><?= esc(implode(' > ', $row['path'])) ?></td>
+
+                                    <?php foreach ($tableActions as $action): ?>
+                                        <?php $permissionId = $permissionIdsByModule[$moduleId][$action] ?? null; ?>
+                                        <td class="text-center">
+                                            <?php if ($permissionId): ?>
+                                                <?php if ($isDashboard && $action !== 'export'): ?>
+                                                    <input
+                                                        type="checkbox"
+                                                        class="permission-checkbox dashboard-permission-checkbox"
+                                                        value="<?= esc((string) $permissionId, 'attr') ?>"
+                                                        data-module-id="<?= esc($moduleId, 'attr') ?>"
+                                                        data-action="<?= esc($action, 'attr') ?>"
+                                                        checked
+                                                        disabled
+                                                        title="Dashboard permission cannot be removed"
+                                                    >
+                                                    <input
+                                                        type="hidden"
+                                                        name="permissions[]"
+                                                        value="<?= esc((string) $permissionId, 'attr') ?>"
+                                                    >
+                                                <?php else: ?>
+                                                    <input
+                                                        type="checkbox"
+                                                        class="permission-checkbox"
+                                                        name="permissions[]"
+                                                        value="<?= esc((string) $permissionId, 'attr') ?>"
+                                                        data-module-id="<?= esc($moduleId, 'attr') ?>"
+                                                        data-action="<?= esc($action, 'attr') ?>"
+                                                        <?= in_array((int) $permissionId, $assignedPermissions, true) ? 'checked' : '' ?>
+                                                    >
+                                                <?php endif; ?>
+                                            <?php else: ?>
+                                                <span class="text-muted">-</span>
+                                            <?php endif; ?>
+                                        </td>
+                                    <?php endforeach; ?>
+                                </tr>
+                            <?php endforeach;
+                        };
+                        ?>
+
                         <?php if ($canEditRole): ?>
-                            <div class="mb-3">
-                                <button type="button" class="btn btn-primary btn-sm"
+                            <div class="permission-toolbar mb-3">
+                                <button type="button" class="btn btn-sm btn-outline-primary"
                                         onclick="setAllPermissions(true)">
                                     Select All
                                 </button>
-
-                                <button type="button" class="btn btn-default btn-sm"
+                                <button type="button" class="btn btn-sm btn-outline-secondary"
                                         onclick="setAllPermissions(false)">
                                     Clear All
                                 </button>
@@ -105,123 +243,119 @@
                         <?php endif; ?>
 
                         <?php
-                        $modulesByParent = [];
-                        foreach ($modules as $module) {
-                            $parentId = $module['parent_id'] ?? '';
-                            if ($parentId === 0 || $parentId === '0') {
-                                $parentId = '';
-                            }
-                            $modulesByParent[(string) $parentId][] = $module;
-                        }
-
-                        $orderedModules = [];
-                        $appendModules = function ($parentId = '', $depth = 0, $ancestorIds = []) use (
-                            &$appendModules,
-                            &$orderedModules,
-                            $modulesByParent
+                        $renderPermissionTable = function ($rows, $sectionId) use (
+                            $tableActions,
+                            $renderSectionRows
                         ) {
-                            foreach ($modulesByParent[(string) $parentId] ?? [] as $module) {
-                                $moduleId = (string) $module['module_id'];
-                                $module['_depth'] = $depth;
-                                $module['_ancestor_ids'] = $ancestorIds;
-                                $module['_has_children'] = !empty($modulesByParent[$moduleId]);
-                                $orderedModules[] = $module;
-
-                                $childAncestors = $ancestorIds;
-                                $childAncestors[] = $moduleId;
-                                $appendModules($moduleId, $depth + 1, $childAncestors);
-                            }
-                        };
-                        $appendModules();
-
-                        $permissionIdsByModule = [];
-                        foreach ($permissions as $permissionRow) {
-                            $moduleKey = (string) $permissionRow['module_id'];
-                            $actionKey = strtolower((string) $permissionRow['action_name']);
-
-                            if (!isset($permissionIdsByModule[$moduleKey][$actionKey])) {
-                                $permissionIdsByModule[$moduleKey][$actionKey] =
-                                    $permissionRow['permission_id'];
-                            }
-                        }
-                        ?>
-
-                        <div class="table-responsive permission-hierarchy">
-                            <table class="table table-bordered table-striped align-middle mb-3">
-                                <thead>
-                                    <tr>
-                                        <th>Module / Page</th>
-                                        <th class="text-center">View</th>
-                                        <th class="text-center">Add</th>
-                                        <th class="text-center">Edit</th>
-                                        <th class="text-center">Delete</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <?php foreach ($orderedModules as $module): ?>
-                                        <?php $moduleId = (string) $module['module_id']; ?>
-                                        <?php
-                                        $moduleRoute = strtolower(trim(trim((string) ($module['route'] ?? ''), '/')));
-                                        $isDashboard = strtolower(trim((string) ($module['module_key'] ?? ''))) === 'dashboard'
-                                            || $moduleRoute === 'dashboard';
-                                        ?>
-                                        <tr
-                                            class="module-row <?= $module['_has_children'] ? 'module-parent' : '' ?>"
-                                            data-module-id="<?= esc($moduleId, 'attr') ?>"
-                                            data-ancestor-ids="<?= esc(implode(',', $module['_ancestor_ids']), 'attr') ?>"
-                                        >
-                                            <td style="padding-left: <?= 12 + ($module['_depth'] * 22) ?>px">
-                                                <?php if ($module['_has_children']): ?>
-                                                    <input
-                                                        type="checkbox"
-                                                        class="group-checkbox"
-                                                        data-module-id="<?= esc($moduleId, 'attr') ?>"
-                                                        aria-label="<?= esc('Select permissions for ' . $module['module_name'] . ' and its child pages', 'attr') ?>"
-                                                        title="Select permissions for this module and its child pages"
-                                                    >
-                                                <?php endif; ?>
-                                                <span><?= esc($module['module_name']) ?></span>
-                                            </td>
-
-                                            <?php foreach (['view', 'add', 'edit', 'delete'] as $action): ?>
-                                                <?php $permissionId = $permissionIdsByModule[$moduleId][$action] ?? null; ?>
-                                                <td class="text-center">
-                                                    <?php if ($permissionId): ?>
-                                                        <?php if ($isDashboard): ?>
-                                                            <input
-                                                                type="checkbox"
-                                                                class="permission-checkbox dashboard-permission-checkbox"
-                                                                value="<?= esc((string) $permissionId, 'attr') ?>"
-                                                                data-module-id="<?= esc($moduleId, 'attr') ?>"
-                                                                checked
-                                                                disabled
-                                                                title="Dashboard permission cannot be removed"
-                                                            >
-                                                            <input
-                                                                type="hidden"
-                                                                name="permissions[]"
-                                                                value="<?= esc((string) $permissionId, 'attr') ?>"
-                                                            >
-                                                        <?php else: ?>
-                                                            <input
-                                                                type="checkbox"
-                                                                class="permission-checkbox"
-                                                                name="permissions[]"
-                                                                value="<?= esc((string) $permissionId, 'attr') ?>"
-                                                                data-module-id="<?= esc($moduleId, 'attr') ?>"
-                                                                <?= in_array((int) $permissionId, $assignedPermissions, true) ? 'checked' : '' ?>
-                                                            >
-                                                        <?php endif; ?>
-                                                    <?php else: ?>
-                                                        <span class="text-muted">-</span>
-                                                    <?php endif; ?>
-                                                </td>
+                            ?>
+                            <div id="<?= esc($sectionId, 'attr') ?>" class="table-responsive section-permission-content">
+                                <table class="table table-sm table-bordered table-striped align-middle mb-0 perm-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Page</th>
+                                            <?php foreach ($tableActions as $action): ?>
+                                                <th class="text-center"><?= ucfirst($action) ?></th>
                                             <?php endforeach; ?>
                                         </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php $renderSectionRows($rows); ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <?php
+                        };
+                        ?>
+
+                        <?php foreach ($topLevelModules as $rootIndex => $rootModule): ?>
+                            <?php
+                            $rootId = (string) $rootModule['module_id'];
+                            $rootChildren = $modulesByParent[$rootId] ?? [];
+                            $rootHasOwnPage = !empty($rootModule['route']) || $hasModulePermissions($rootModule);
+                            $sections = [];
+
+                            if ($rootHasOwnPage) {
+                                $sections[] = [
+                                    'name' => $rootModule['module_name'],
+                                    'rows' => [[
+                                        'module' => $rootModule,
+                                        'path' => [$rootModule['module_name']],
+                                        'ancestor_ids' => [],
+                                    ]],
+                                ];
+                            }
+
+                            foreach ($rootChildren as $child) {
+                                $sections[] = [
+                                    'name' => $child['module_name'],
+                                    'rows' => $collectSectionRows($child, [], [$rootId]),
+                                ];
+                            }
+
+                            if ($sections === []) {
+                                continue;
+                            }
+                            $moduleBodyId = 'permission-module-' . $rootId . '-' . $rootIndex;
+                            ?>
+                            <div class="panel panel-default permission-module mb-3">
+                                <div class="panel-heading permission-module-heading">
+                                    <label class="permission-module-label">
+                                        <input
+                                            type="checkbox"
+                                            class="group-checkbox"
+                                            data-module-id="<?= esc($rootId, 'attr') ?>"
+                                            aria-label="<?= esc('Select all permissions for ' . $rootModule['module_name'], 'attr') ?>"
+                                        >
+                                        <strong><?= esc($rootModule['module_name']) ?></strong>
+                                    </label>
+                                    <button
+                                        type="button"
+                                        class="btn btn-default btn-xs module-toggle"
+                                        aria-expanded="true"
+                                        aria-controls="<?= esc($moduleBodyId, 'attr') ?>"
+                                        onclick="toggleModulePanel(this)"
+                                    >
+                                        <i class="fa fa-chevron-up"></i>
+                                    </button>
+                                </div>
+                                <div id="<?= esc($moduleBodyId, 'attr') ?>" class="panel-body permission-module-body">
+                                    <?php foreach ($sections as $sectionIndex => $section): ?>
+                                        <?php
+                                        $sectionId = 'permission-section-' . $rootId . '-' . $sectionIndex . '-' . $rootIndex;
+                                        $sectionActions = $getSectionActions($section['rows']);
+                                        ?>
+                                        <div class="permission-section mb-2">
+                                            <div class="permission-section-heading">
+                                                <label class="permission-section-label">
+                                                    <input
+                                                        type="checkbox"
+                                                        class="section-checkbox"
+                                                        data-target="<?= esc($sectionId, 'attr') ?>"
+                                                        aria-label="<?= esc('Select all permissions for ' . $section['name'], 'attr') ?>"
+                                                    >
+                                                    <strong><?= esc($section['name']) ?></strong>
+                                                </label>
+                                                <?php if ($canEditRole): ?>
+                                                    <div class="permission-section-actions">
+                                                        <button type="button"
+                                                                class="btn btn-xs btn-outline-primary section-action"
+                                                                data-target="<?= esc($sectionId, 'attr') ?>"
+                                                                data-action="all">Select All</button>
+                                                        <?php foreach ($sectionActions as $action): ?>
+                                                            <button type="button"
+                                                                    class="btn btn-xs btn-outline-secondary section-action"
+                                                                    data-target="<?= esc($sectionId, 'attr') ?>"
+                                                                    data-action="<?= esc($action, 'attr') ?>"><?= ucfirst($action) ?> All</button>
+                                                        <?php endforeach; ?>
+                                                    </div>
+                                                <?php endif; ?>
+                                            </div>
+                                            <?php $renderPermissionTable($section['rows'], $sectionId); ?>
+                                        </div>
                                     <?php endforeach; ?>
-                                </tbody>
-                            </table>
-                        </div>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
 
                         <?php if ($canEditRole): ?>
                             <button type="submit" class="btn btn-success">
@@ -314,38 +448,66 @@
 </div>
 
 <style>
-    .permission-hierarchy .module-parent {
-        background-color: #f5f7fa;
-        font-weight: 600;
+    .permission-module {
+        border: 1px solid #dce3eb;
+        border-radius: 4px;
     }
 
-    .permission-hierarchy .group-checkbox {
-        margin-right: 8px;
+    .permission-module-heading,
+    .permission-section-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .permission-module-heading {
+        background: #f5f7fa;
+    }
+
+    .permission-module-label,
+    .permission-section-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        margin: 0;
+        cursor: pointer;
+    }
+
+    .permission-section {
+        border: 1px solid #dce3eb;
+        border-radius: 4px;
+    }
+
+    .permission-section-heading {
+        padding: 8px 10px;
+        background: #f5f7fa;
+    }
+
+    .permission-section-actions {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex-wrap: wrap;
+    }
+
+    .perm-table th,
+    .perm-table td {
+        font-size: 13px;
         vertical-align: middle;
+    }
+
+    .perm-table th:first-child {
+        min-width: 250px;
+    }
+
+    .permission-section-content {
+        overflow-x: auto;
     }
 </style>
 
 <script>
-function setAllPermissions(checked) {
-    document.querySelectorAll('.permission-checkbox').forEach(function(box) {
-        if (!box.disabled) {
-            box.checked = checked;
-        }
-    });
-
-    updateGroupCheckboxes();
-}
-
-function toggleGroupPermissions(groupCheckbox) {
-    getBranchPermissionCheckboxes(groupCheckbox.dataset.moduleId).forEach(function(box) {
-        if (!box.disabled) {
-            box.checked = groupCheckbox.checked;
-        }
-    });
-
-    updateGroupCheckboxes();
-}
-
 function getBranchPermissionCheckboxes(moduleId) {
     const checkboxes = [];
 
@@ -364,29 +526,158 @@ function getBranchPermissionCheckboxes(moduleId) {
     return checkboxes;
 }
 
-function updateGroupCheckboxes() {
-    document.querySelectorAll('.group-checkbox').forEach(function(groupCheckbox) {
-        const boxes = getBranchPermissionCheckboxes(groupCheckbox.dataset.moduleId);
-        const checkedCount = boxes.filter(function(box) {
-            return box.checked;
-        }).length;
+function setAllPermissions(checked) {
+    document.querySelectorAll('.permission-checkbox').forEach(function(box) {
+        if (!box.disabled) {
+            box.checked = checked;
+        }
+    });
+    updatePermissionCheckboxes();
+}
 
-        groupCheckbox.checked = boxes.length > 0 && checkedCount === boxes.length;
-        groupCheckbox.indeterminate = checkedCount > 0 && checkedCount < boxes.length;
+function updateCheckboxState(checkbox, boxes) {
+    const checkedCount = boxes.filter(function(box) {
+        return box.checked;
+    }).length;
+
+    checkbox.checked = boxes.length > 0 && checkedCount === boxes.length;
+    checkbox.indeterminate = checkedCount > 0 && checkedCount < boxes.length;
+}
+
+function updatePermissionCheckboxes() {
+    document.querySelectorAll('.group-checkbox').forEach(function(checkbox) {
+        updateCheckboxState(
+            checkbox,
+            getBranchPermissionCheckboxes(checkbox.dataset.moduleId)
+        );
+    });
+
+    document.querySelectorAll('.section-checkbox').forEach(function(checkbox) {
+        const section = document.getElementById(checkbox.dataset.target);
+        if (section) {
+            updateCheckboxState(
+                checkbox,
+                Array.from(section.querySelectorAll('.permission-checkbox'))
+            );
+        }
+    });
+
+    updateSectionActionButtons();
+}
+
+function toggleModulePermissions(checkbox) {
+    getBranchPermissionCheckboxes(checkbox.dataset.moduleId).forEach(function(box) {
+        if (!box.disabled) {
+            box.checked = checkbox.checked;
+        }
+    });
+    updatePermissionCheckboxes();
+}
+
+function toggleSectionPermissions(checkbox) {
+    const section = document.getElementById(checkbox.dataset.target);
+    if (!section) {
+        return;
+    }
+
+    section.querySelectorAll('.permission-checkbox').forEach(function(box) {
+        if (!box.disabled) {
+            box.checked = checkbox.checked;
+        }
+    });
+    updatePermissionCheckboxes();
+}
+
+function updateSectionActionButtons() {
+    document.querySelectorAll('.section-action').forEach(function(button) {
+        const section = document.getElementById(button.dataset.target);
+        if (!section) {
+            return;
+        }
+
+        const action = button.dataset.action;
+        const boxes = Array.from(section.querySelectorAll('.permission-checkbox'))
+            .filter(function(box) {
+                return !box.disabled &&
+                    (action === 'all' || box.dataset.action === action);
+            });
+        const allChecked = boxes.length > 0 && boxes.every(function(box) {
+            return box.checked;
+        });
+        const actionName = action === 'all'
+            ? 'All'
+            : action.charAt(0).toUpperCase() + action.slice(1);
+
+        button.textContent = allChecked
+            ? 'Clear ' + actionName
+            : (action === 'all' ? 'Select All' : actionName + ' All');
+        button.classList.toggle('btn-secondary', allChecked);
+        button.classList.toggle('btn-outline-secondary', !allChecked);
     });
 }
 
-document.querySelectorAll('.group-checkbox').forEach(function(box) {
-    box.addEventListener('change', function() {
-        toggleGroupPermissions(box);
+function toggleSectionAction(button) {
+    const section = document.getElementById(button.dataset.target);
+    if (!section) {
+        return;
+    }
+
+    const action = button.dataset.action;
+    const boxes = Array.from(section.querySelectorAll('.permission-checkbox'))
+        .filter(function(box) {
+            return !box.disabled &&
+                (action === 'all' || box.dataset.action === action);
+        });
+    const shouldCheck = !boxes.every(function(box) {
+        return box.checked;
+    });
+
+    boxes.forEach(function(box) {
+        box.checked = shouldCheck;
+    });
+    updatePermissionCheckboxes();
+}
+
+function toggleModulePanel(button) {
+    const panel = document.getElementById(button.getAttribute('aria-controls'));
+    if (!panel) {
+        return;
+    }
+
+    const isExpanded = button.getAttribute('aria-expanded') === 'true';
+    button.setAttribute('aria-expanded', String(!isExpanded));
+    panel.style.display = isExpanded ? 'none' : '';
+
+    const icon = button.querySelector('i');
+    if (icon) {
+        icon.classList.toggle('fa-chevron-up', !isExpanded);
+        icon.classList.toggle('fa-chevron-down', isExpanded);
+    }
+}
+
+document.querySelectorAll('.group-checkbox').forEach(function(checkbox) {
+    checkbox.addEventListener('change', function() {
+        toggleModulePermissions(checkbox);
     });
 });
 
-document.querySelectorAll('.permission-checkbox').forEach(function(box) {
-    box.addEventListener('change', updateGroupCheckboxes);
+document.querySelectorAll('.section-checkbox').forEach(function(checkbox) {
+    checkbox.addEventListener('change', function() {
+        toggleSectionPermissions(checkbox);
+    });
 });
 
-updateGroupCheckboxes();
+document.querySelectorAll('.permission-checkbox').forEach(function(checkbox) {
+    checkbox.addEventListener('change', updatePermissionCheckboxes);
+});
+
+document.querySelectorAll('.section-action').forEach(function(button) {
+    button.addEventListener('click', function() {
+        toggleSectionAction(button);
+    });
+});
+
+updatePermissionCheckboxes();
 </script>
 
 <?= $this->endSection() ?>

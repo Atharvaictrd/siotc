@@ -9,11 +9,15 @@
 
 <?php
  $db  = \Config\Database::connect();
+ $category_query = $db->query("SELECT * FROM student_category");
+ $selected_category = $_POST['category'] ?? '';
 $fee_search_key=array();
+ $key = '';
+ $class = $_POST['class'] ?? '';
 
 
-if($_POST['class']!=''){
-$fee_search_key[]="class = '".$_POST['class']."'";
+ if($class!=''){
+ $fee_search_key[]="class = '".$class."'";
 }
 
 
@@ -130,10 +134,11 @@ foreach ($class_query->getResult() as $row) {
 <label class="col-lg-1 col-form-label form-label" for="Category">Category: </label>
 <div class="col-lg-2">
 <select name="category" id="category" class="form-control" >
-       
-            <option value="<?php echo $c2;?>" selected><?php echo $c2;?></option>
-         
-            </select>
+    <option value="">Select</option>
+    <?php foreach ($category_query->getResult() as $category_row) { ?>
+        <option value="<?=$category_row->category;?>" <?=$selected_category == $category_row->category ? 'selected' : '';?>><?=$category_row->category;?></option>
+    <?php } ?>
+</select>
 </div>
 <label class="col-lg-1 col-form-label form-label mt-4" for="reference_name">Session :  </label>
 <div class="col-lg-2 mt-4">

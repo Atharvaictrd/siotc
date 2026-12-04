@@ -21,8 +21,122 @@
           </div>
       <?php endif; ?>
 
-      <!-- CREATE USER -->
+      <!-- USER LIST -->
       <div class="panel panel-inverse">
+          <div class="panel-heading d-flex justify-content-between align-items-center">
+              <h4 class="panel-title">User List (<?= count($users) ?>)</h4>
+
+              <?php if ($canAddUser): ?>
+                  <button type="button"
+                          class="btn btn-primary btn-sm"
+                          onclick="showCreateUserForm()">
+                      + Create User
+                  </button>
+              <?php endif; ?>
+          </div>
+
+          <div class="panel-body">
+
+              <div class="table-responsive">
+                  <table class="table table-bordered table-striped">
+
+                      <thead>
+                          <tr>
+                              <th>#</th>
+                              <th>Full Name</th>
+                              <th>Email</th>
+                              <th>Mobile</th>
+                              <th>Role</th>
+                              <th>Permissions</th>
+                              <th>Address</th>
+                              <th>Action</th>
+                          </tr>
+                      </thead>
+
+                      <tbody>
+
+                          <?php if (!empty($users)): ?>
+                              <?php $i = 1; ?>
+
+                              <?php foreach ($users as $user): ?>
+                                  <tr>
+                                      <td><?= $i++ ?></td>
+
+                                      <td><?= esc($user['full_name'] ?? '') ?></td>
+
+                                      <td><?= esc($user['email'] ?? '') ?></td>
+
+                                      <td><?= esc($user['mobile'] ?? '') ?></td>
+
+                                      <td><?= esc($user['role_name'] ?? 'No Role') ?></td>
+
+                                      <td>
+                                          <?php
+                                          $userModuleList = $userModules[$user['user_id']] ?? [];
+                                          ?>
+
+                                          <?php if (!empty($userModuleList)): ?>
+                                              <?php foreach (array_unique($userModuleList) as $moduleName): ?>
+                                                  <span class="badge badge-primary">
+                                                      <?= esc($moduleName) ?>
+                                                  </span>
+                                              <?php endforeach; ?>
+                                          <?php else: ?>
+                                              <span class="text-muted">No permissions</span>
+                                          <?php endif; ?>
+                                      </td>
+
+                                      <td><?= esc($user['address'] ?? '') ?></td>
+
+                                    <td>
+                                          <?php if ($canEditUser): ?>
+                                              <a href="<?= base_url('edit_user/' . $user['user_id']) ?>"
+                                                 class="btn btn-sm btn-primary">
+                                                  <i class="fa fa-edit"></i> Edit
+                                              </a>
+                                          <?php endif; ?>
+
+                                          <?php if ($canDeleteUser): ?>
+                                              <form action="<?= base_url('delete_user/' . $user['user_id']) ?>"
+                                                    method="post"
+                                                    style="display:inline;"
+                                                    onsubmit="return confirm('Are you sure you want to delete this user?');">
+
+                                                  <?= csrf_field() ?>
+
+                                                  <button type="submit" class="btn btn-sm btn-danger">
+                                                      Delete
+                                                  </button>
+
+                                              </form>
+                                          <?php endif; ?>
+                                      </td>
+                                  </tr>
+                              <?php endforeach; ?>
+
+                          <?php else: ?>
+                              <tr>
+                                  <td colspan="8" class="text-center">
+                                      No users found.
+                                  </td>
+                              </tr>
+                          <?php endif; ?>
+
+                      </tbody>
+
+                  </table>
+              </div>
+
+          </div>
+      </div>
+
+      <!-- CREATE USER -->
+      <?php
+      $showUserForm = old('full_name') !== null || session()->has('validation');
+      ?>
+      <div id="userFormPanel"
+           class="panel panel-inverse"
+           style="<?= $showUserForm ? '' : 'display:none;' ?>">
           <div class="panel-heading">
               <h4 class="panel-title">Create / Edit User</h4>
           </div>
@@ -299,10 +413,19 @@ foreach ($groupedModules as $groupName => $groupModules) {
                                       <thead>
                                           <tr>
                                               <th>Module / Page</th>
-                                              <th class="text-center">View</th>
-                                              <th class="text-center">Add</th>
-                                              <th class="text-center">Edit</th>
-                                              <th class="text-center">Delete</th>
+                                              <?php foreach (['view' => 'View', 'add' => 'Add', 'edit' => 'Edit', 'delete' => 'Delete'] as $action => $label): ?>
+                                                  <th class="text-center">
+                                                      <label style="white-space:nowrap;margin:0;">
+                                                          <input type="checkbox"
+                                                                 class="action-select-all"
+                                                                 data-action="<?= $action ?>"
+                                                                 aria-label="Select all <?= esc($label, 'attr') ?> permissions in this group"
+                                                                 style="margin-right:4px;vertical-align:middle;"
+                                                                 onchange="selectPermissionAction(this)">
+                                                          <?= $label ?>
+                                                      </label>
+                                                  </th>
+                                              <?php endforeach; ?>
                                           </tr>
                                       </thead>
                                       <tbody>
@@ -327,7 +450,7 @@ if (($module['module_key'] ?? '') === 'fees_report') {
                                                                   <?php if (isset($permissionMap[$rowModule['module_id']][$action])): ?>
                                                                       <?php $permissionId = (int) $permissionMap[$rowModule['module_id']][$action]; ?>
                                                                       <input type="hidden" name="permission_ids[]" value="<?= $permissionId ?>">
-                                                                      <input type="checkbox" class="role-permission" name="permissions[]" value="<?= $permissionId ?>"
+                                                                      <input type="checkbox" class="role-permission" data-action="<?= $action ?>" name="permissions[]" value="<?= $permissionId ?>"
                                                                           <?= in_array($permissionId, $assignedPermissions, true) ? 'checked' : '' ?>>
                                                                   <?php else: ?>
                                                                       -
@@ -352,114 +475,14 @@ if (($module['module_key'] ?? '') === 'fees_report') {
                           </button>
                       <?php endif; ?>
 
-                      <a href="<?= base_url('create_user') ?>"
-                        class="btn btn-danger">
+                      <button type="button"
+                              class="btn btn-danger"
+                              onclick="hideCreateUserForm()">
                           Cancel
-                      </a>
+                      </button>
                   </div>
 
               </form>
-
-          </div>
-      </div>
-
-      <!-- USER LIST -->
-      <div class="panel panel-inverse">
-          <div class="panel-heading">
-              <h4 class="panel-title">User List (<?= count($users) ?>)</h4>
-          </div>
-
-          <div class="panel-body">
-
-              <div class="table-responsive">
-                  <table class="table table-bordered table-striped">
-
-                      <thead>
-                          <tr>
-                              <th>#</th>
-                              <th>Full Name</th>
-                              <th>Email</th>
-                              <th>Mobile</th>
-                              <th>Role</th>
-                              <th>Permissions</th>
-                              <th>Address</th>
-                              <th>Action</th>
-                          </tr>
-                      </thead>
-
-                      <tbody>
-
-                          <?php if (!empty($users)): ?>
-                              <?php $i = 1; ?>
-
-                              <?php foreach ($users as $user): ?>
-                                  <tr>
-                                      <td><?= $i++ ?></td>
-
-                                      <td><?= esc($user['full_name'] ?? '') ?></td>
-
-                                      <td><?= esc($user['email'] ?? '') ?></td>
-
-                                      <td><?= esc($user['mobile'] ?? '') ?></td>
-
-                                      <td><?= esc($user['role_name'] ?? 'No Role') ?></td>
-
-                                      <td>
-                                          <?php
-                                          $userModuleList = $userModules[$user['user_id']] ?? [];
-                                          ?>
-
-                                          <?php if (!empty($userModuleList)): ?>
-                                              <?php foreach (array_unique($userModuleList) as $moduleName): ?>
-                                                  <span class="badge badge-primary">
-                                                      <?= esc($moduleName) ?>
-                                                  </span>
-                                              <?php endforeach; ?>
-                                          <?php else: ?>
-                                              <span class="text-muted">No permissions</span>
-                                          <?php endif; ?>
-                                      </td>
-
-                                      <td><?= esc($user['address'] ?? '') ?></td>
-
-                                    <td>
-                                          <?php if ($canEditUser): ?>
-                                              <a href="<?= base_url('edit_user/' . $user['user_id']) ?>"
-                                                 class="btn btn-sm btn-primary">
-                                                  <i class="fa fa-edit"></i> Edit
-                                              </a>
-                                          <?php endif; ?>
-
-                                          <?php if ($canDeleteUser): ?>
-                                              <form action="<?= base_url('delete_user/' . $user['user_id']) ?>"
-                                                    method="post"
-                                                    style="display:inline;"
-                                                    onsubmit="return confirm('Are you sure you want to delete this user?');">
-
-                                                  <?= csrf_field() ?>
-
-                                                  <button type="submit" class="btn btn-sm btn-danger">
-                                                      Delete
-                                                  </button>
-
-                                              </form>
-                                          <?php endif; ?>
-                                      </td>
-                                  </tr>
-                              <?php endforeach; ?>
-
-                          <?php else: ?>
-                              <tr>
-                                  <td colspan="8" class="text-center">
-                                      No users found.
-                                  </td>
-                              </tr>
-                          <?php endif; ?>
-
-                      </tbody>
-
-                  </table>
-              </div>
 
           </div>
       </div>
@@ -473,6 +496,16 @@ if (($module['module_key'] ?? '') === 'fees_report') {
       });
       updatePermissionSelectionControls();
   }
+
+function showCreateUserForm() {
+    const formPanel = document.getElementById('userFormPanel');
+    formPanel.style.display = 'block';
+    formPanel.scrollIntoView({ behavior: 'smooth' });
+}
+
+function hideCreateUserForm() {
+    document.getElementById('userFormPanel').style.display = 'none';
+}
 
   function updatePermissionSelectionControls() {
       const allBoxes = Array.from(document.querySelectorAll('.role-permission'));
@@ -497,7 +530,31 @@ if (($module['module_key'] ?? '') === 'fees_report') {
               groupSelectAll.checked = boxes.length > 0 && selectedCount === boxes.length;
               groupSelectAll.indeterminate = selectedCount > 0 && selectedCount < boxes.length;
           }
+
+          group.querySelectorAll('.action-select-all').forEach(function(actionSelectAll) {
+              const actionBoxes = boxes.filter(function(box) {
+                  return box.dataset.action === actionSelectAll.dataset.action;
+              });
+              const actionSelectedCount = actionBoxes.filter(function(box) {
+                  return box.checked;
+              }).length;
+
+              actionSelectAll.checked = actionBoxes.length > 0 && actionSelectedCount === actionBoxes.length;
+              actionSelectAll.indeterminate = actionSelectedCount > 0 && actionSelectedCount < actionBoxes.length;
+          });
       });
+  }
+
+  function selectPermissionAction(checkbox) {
+      const group = checkbox.closest('.permission-group');
+      const action = checkbox.dataset.action;
+
+      group.querySelectorAll('.role-permission').forEach(function(box) {
+          if (box.dataset.action === action) {
+              box.checked = checkbox.checked;
+          }
+      });
+      updatePermissionSelectionControls();
   }
 
   function selectPermissionGroup(checkbox) {
