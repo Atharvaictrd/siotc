@@ -60,6 +60,38 @@ class ModuleViewPermissionFilter implements FilterInterface
         }
 
         $actionRoute = preg_replace('/\/[0-9]+$/', '', strtolower($requestPath));
+        if (
+            in_array($actionRoute, ['edit_user', 'update_user'], true)
+            && preg_match('/\/([0-9]+)$/', $requestPath, $targetMatch)
+        ) {
+            $userId = (int) session()->get('adminloggedid');
+            $targetUserId = (int) $targetMatch[1];
+            $permissionService = new \App\Libraries\PermissionService();
+
+            if (
+                $userId > 0
+                && $targetUserId > 0
+                && !$permissionService->isDeveloper($userId)
+                && $permissionService->isDeveloper($targetUserId)
+            ) {
+                return service('response')
+                    ->setStatusCode(403)
+                    ->setBody('Developer accounts are protected.');
+            }
+
+            if (
+                $userId > 0
+                && $targetUserId > 0
+                && $permissionService->hasPermission(
+                    'create_user',
+                    'user_permission_override',
+                    $userId
+                )
+            ) {
+                return null;
+            }
+        }
+
         if (isset(self::ACTION_ROUTE_PERMISSIONS[$actionRoute])) {
             [$moduleKey, $action] = self::ACTION_ROUTE_PERMISSIONS[$actionRoute];
             $permissionService = new \App\Libraries\PermissionService();
@@ -106,6 +138,19 @@ class ModuleViewPermissionFilter implements FilterInterface
         $relativePath = trim(substr($requestPath, $matchedRouteLength), '/');
         $action = $this->getAction($relativePath, strtoupper($request->getMethod()));
         $permissionService = new \App\Libraries\PermissionService($db);
+
+        if (
+            (string) $matchedModule['module_key'] === 'create_user'
+            && $relativePath === ''
+            && $action === 'view'
+            && $permissionService->hasPermission(
+                'create_user',
+                'user_permission_override',
+                session()->get('adminloggedid')
+            )
+        ) {
+            return null;
+        }
 
         if ($permissionService->hasPermission(
             (string) $matchedModule['module_key'],

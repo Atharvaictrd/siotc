@@ -41,6 +41,10 @@
                         <button type="submit" class="btn btn-success">
                             Create Role
                         </button>
+                    <?php else: ?>
+                        <div class="alert alert-warning mt-2" role="alert">
+                            You do not have permission to create roles. Ask an administrator to grant you the Add permission for Roles &amp; Permissions.
+                        </div>
                     <?php endif; ?>
 
                     <button type="reset" class="btn btn-danger">
@@ -81,6 +85,11 @@
 
                     <hr>
 
+                    <?php if (!empty($selectedRoleIsDeveloper) && !$canManageSpecialPermission): ?>
+                        <div class="alert alert-warning" role="alert">
+                            The Developer role and its permissions can only be changed by a Developer.
+                        </div>
+                    <?php else: ?>
                     <form method="post" action="<?= base_url('save-role-permissions') ?>"
                           id="permissionForm" autocomplete="off">
 
@@ -154,6 +163,17 @@
                         $hasModulePermissions = function ($module) use ($permissionIdsByModule) {
                             return !empty($permissionIdsByModule[(string) $module['module_id']]);
                         };
+
+                        $specialPermissionId = null;
+                        foreach ($permissions as $permissionRow) {
+                            if (
+                                strtolower(trim((string) ($permissionRow['module_key'] ?? ''))) === 'create_user'
+                                && strtolower(trim((string) $permissionRow['action_name'])) === 'user_permission_override'
+                            ) {
+                                $specialPermissionId = (int) $permissionRow['permission_id'];
+                                break;
+                            }
+                        }
 
                         $getSectionActions = function ($rows) use ($permissionIdsByModule, $tableActions) {
                             $sectionActions = [];
@@ -229,7 +249,7 @@
                         };
                         ?>
 
-                        <?php if ($canEditRole): ?>
+                        <?php if ($canEditSelectedRole): ?>
                             <div class="permission-toolbar mb-3">
                                 <button type="button" class="btn btn-sm btn-outline-primary"
                                         onclick="setAllPermissions(true)">
@@ -335,7 +355,7 @@
                                                     >
                                                     <strong><?= esc($section['name']) ?></strong>
                                                 </label>
-                                                <?php if ($canEditRole): ?>
+                                                <?php if ($canEditSelectedRole): ?>
                                                     <div class="permission-section-actions">
                                                         <button type="button"
                                                                 class="btn btn-xs btn-outline-primary section-action"
@@ -357,13 +377,36 @@
                             </div>
                         <?php endforeach; ?>
 
-                        <?php if ($canEditRole): ?>
+                        <?php if ($canManageSpecialPermission && $specialPermissionId !== null): ?>
+                            <div class="panel panel-default mt-3">
+                                <div class="panel-heading">
+                                    <strong>Special Permissions</strong>
+                                </div>
+                                <div class="panel-body">
+                                    <label>
+                                        <input
+                                            type="checkbox"
+                                            name="permissions[]"
+                                            value="<?= esc((string) $specialPermissionId, 'attr') ?>"
+                                            <?= in_array($specialPermissionId, $assignedPermissions, true) ? 'checked' : '' ?>
+                                        >
+                                        User Permission - Override
+                                    </label>
+                                    <div class="text-muted">
+                                        Allows users with this role to edit any user's individual permission overrides, including their own.
+                                    </div>
+                                </div>
+                            </div>
+                        <?php endif; ?>
+
+                        <?php if ($canEditSelectedRole): ?>
                             <button type="submit" class="btn btn-success">
                                 Save Permissions
                             </button>
                         <?php endif; ?>
 
                     </form>
+                    <?php endif; ?>
 
                 <?php else: ?>
                     <div class="alert alert-info">
@@ -421,7 +464,13 @@
                                         </td>
 
                                         <td>
-                                            <?php if ($canEditRole): ?>
+                                            <?php if (
+                                                $canEditRole
+                                                && (
+                                                    !in_array((int) $role['role_id'], $protectedRoleIds, true)
+                                                    || $canManageSpecialPermission
+                                                )
+                                            ): ?>
                                                 <a href="<?= base_url('create_role?role_id=' . $role['role_id']) ?>"
                                                    class="btn btn-primary btn-sm">
                                                     <i class="fa fa-edit"></i> Edit

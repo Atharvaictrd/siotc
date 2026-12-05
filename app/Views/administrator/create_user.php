@@ -59,6 +59,13 @@
                               <?php $i = 1; ?>
 
                               <?php foreach ($users as $user): ?>
+                                  <?php
+                                  $userIsDeveloper = in_array(
+                                      (int) $user['user_id'],
+                                      $developerUserIds,
+                                      true
+                                  );
+                                  ?>
                                   <tr>
                                       <td><?= $i++ ?></td>
 
@@ -89,14 +96,17 @@
                                       <td><?= esc($user['address'] ?? '') ?></td>
 
                                     <td>
-                                          <?php if ($canEditUser): ?>
+                                          <?php if (
+                                              ($canEditUser || $canManageUserOverrides)
+                                              && (!$userIsDeveloper || $isDeveloper)
+                                          ): ?>
                                               <a href="<?= base_url('edit_user/' . $user['user_id']) ?>"
                                                  class="btn btn-sm btn-primary">
                                                   <i class="fa fa-edit"></i> Edit
                                               </a>
                                           <?php endif; ?>
 
-                                          <?php if ($canDeleteUser): ?>
+                                          <?php if ($canDeleteUser && (!$userIsDeveloper || $isDeveloper)): ?>
                                               <form action="<?= base_url('delete_user/' . $user['user_id']) ?>"
                                                     method="post"
                                                     style="display:inline;"
@@ -213,6 +223,7 @@
 
                   </div>
 
+                  <?php if ($canManageUserOverrides): ?>
                   <hr>
 
                   <!-- PERMISSIONS -->
@@ -467,6 +478,12 @@ if (($module['module_key'] ?? '') === 'fees_report') {
                           </div>
                       </div>
                   <?php endforeach; ?>
+
+                  <?php else: ?>
+                      <div class="alert alert-info">
+                          Individual permission overrides can only be assigned by a Developer.
+                      </div>
+                  <?php endif; ?>
 
                   <div class="mt-3">
                       <?php if ($canAddUser): ?>

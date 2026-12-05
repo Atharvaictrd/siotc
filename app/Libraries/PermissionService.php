@@ -16,6 +16,7 @@ class PermissionService
         $userId = $userId ?? session()->get('adminloggedid');
         $context = [
             'is_super_admin' => false,
+            'has_all_permissions' => false,
             'permissions' => [],
         ];
 
@@ -34,9 +35,18 @@ class PermissionService
         $roleIds = [];
         foreach ($roles as $role) {
             $roleIds[] = (int) $role['role_id'];
-            if (strcasecmp((string) $role['role_name'], 'Super Admin') === 0) {
+            $roleName = strtolower(preg_replace(
+                '/[\s_-]+/',
+                '',
+                trim((string) $role['role_name'])
+            ));
+
+            if ($roleName === 'superadmin') {
                 $context['is_super_admin'] = true;
+                $context['has_all_permissions'] = true;
                 return $context;
+            } elseif ($roleName === 'developer') {
+                $context['has_all_permissions'] = true;
             }
         }
 
@@ -61,6 +71,7 @@ class PermissionService
             ->join('permissions p', 'p.permission_id = up.permission_id')
             ->join('modules m', 'm.module_id = p.module_id')
             ->where('up.user_id', $userId)
+            ->where('p.action_name !=', 'user_permission_override')
             ->where('m.status', 1)
             ->get()
             ->getResultArray();
@@ -77,7 +88,7 @@ class PermissionService
     public function hasPermission(string $moduleKey, string $action = 'view', $userId = null): bool
     {
         $context = $this->getPermissionContext($userId);
-        if ($context['is_super_admin']) {
+        if ($context['has_all_permissions']) {
             return true;
         }
 
@@ -88,4 +99,35 @@ class PermissionService
     {
         return $this->getPermissionContext($userId)['is_super_admin'];
     }
+
+   public function isDeveloper($userId = null): bool
+   {
+       $userId = $userId ?? session()->get('adminloggedid');
+
+       if ($userId === null || $userId === '') {
+           return false;
+       }
+
+       $roles = $this->db->table('user_roles ur')
+           ->select('r.role_name')
+           ->join('roles r', 'r.role_id = ur.role_id')
+           ->where('ur.user_id', $userId)
+           ->where('r.status', 1)
+           ->get()
+           ->getResultArray();
+
+       foreach ($roles as $role) {
+           $roleName = strtolower(preg_replace(
+               '/[\s_-]+/',
+               '',
+               trim((string) $role['role_name'])
+           ));
+
+           if ($roleName === 'developer') {
+               return true;
+           }
+       }
+
+       return false;
+   }
 }

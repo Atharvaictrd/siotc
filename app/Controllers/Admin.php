@@ -676,16 +676,18 @@ public function prospectus()
 
         $roleIds = array_map('intval', array_column($roles, 'role_id'));
 
-        // Super Admin check
-        $isSuperAdmin = false;
+        // Full module permission check
+        $hasAllPermissions = false;
 
         foreach ($roles as $role) {
-            $roleName = strtolower(
-                preg_replace('/[\s_-]+/', '', $role['role_name'])
-            );
+            $roleName = strtolower(preg_replace(
+                '/[\s_-]+/',
+                '',
+                trim((string) $role['role_name'])
+            ));
 
-            if ($roleName === 'superadmin') {
-                $isSuperAdmin = true;
+            if ($roleName === 'superadmin' || $roleName === 'developer') {
+                $hasAllPermissions = true;
                 break;
             }
         }
@@ -704,7 +706,7 @@ public function prospectus()
 
         $data['allowedFeesPages'] = [];
 
-        if ($isSuperAdmin) {
+        if ($hasAllPermissions) {
 
             foreach ($feesPages as $key) {
                 $data['allowedFeesPages'][$key] = true;
@@ -1138,12 +1140,28 @@ public function prospectus()
         $data['canAddUser'] = $permission->hasPermission('create_user', 'add', $userId);
         $data['canEditUser'] = $permission->hasPermission('create_user', 'edit', $userId);
         $data['canDeleteUser'] = $permission->hasPermission('create_user', 'delete', $userId);
+        $data['canManageUserOverrides'] = $permission->isDeveloper($userId)
+            || $permission->hasPermission('create_user', 'user_permission_override', $userId);
 
         $data['roles'] = $this->db->table('roles')
             ->where('status', 1)
             ->orderBy('role_name', 'ASC')
             ->get()
             ->getResultArray();
+        if (!$permission->isDeveloper($userId)) {
+            $data['roles'] = array_values(array_filter(
+                $data['roles'],
+                static function ($role) {
+                    $normalizedRoleName = strtolower(preg_replace(
+                        '/[\s_-]+/',
+                        '',
+                        trim((string) $role['role_name'])
+                    ));
+
+                    return $normalizedRoleName !== 'developer';
+                }
+            ));
+        }
 
         $data['modules'] = $this->db->table('modules')
             ->where('status', 1)
@@ -1195,6 +1213,27 @@ public function prospectus()
             ->orderBy('u.user_id', 'DESC')
             ->get()
             ->getResultArray();
+        $data['isDeveloper'] = $permission->isDeveloper($userId);
+        $data['developerUserIds'] = [];
+        $userRoles = $this->db->table('user_roles ur')
+            ->select('ur.user_id, r.role_name')
+            ->join('roles r', 'r.role_id = ur.role_id')
+            ->where('r.status', 1)
+            ->get()
+            ->getResultArray();
+
+        foreach ($userRoles as $userRole) {
+            $normalizedRoleName = strtolower(preg_replace(
+                '/[\s_-]+/',
+                '',
+                trim((string) $userRole['role_name'])
+            ));
+
+            if ($normalizedRoleName === 'developer') {
+                $data['developerUserIds'][] = (int) $userRole['user_id'];
+            }
+        }
+        $data['developerUserIds'] = array_values(array_unique($data['developerUserIds']));
 
         $data['selectedRole'] = $this->request->getGet('role_id') ?? '';
 
@@ -1210,12 +1249,26 @@ public function prospectus()
         $password = $this->request->getPost('password');
         $roleId   = $this->request->getPost('role_id');
         $address  = trim((string) ($this->request->getPost('address') ?? ''));
+        $permissionService = new \App\Libraries\PermissionService($this->db);
+        $actorId = session()->get('adminloggedid');
+        $isDeveloper = $permissionService->isDeveloper($actorId);
+        $canManageUserOverrides = $isDeveloper
+            || $permissionService->hasPermission(
+                'create_user',
+                'user_permission_override',
+                $actorId
+            );
         $selectedIds = $this->normalizePostedPermissionIds(
             $this->request->getPost('permissions') ?? []
         );
         $editableIds = $this->normalizePostedPermissionIds(
             $this->request->getPost('permission_ids') ?? []
         );
+
+        if (!$canManageUserOverrides) {
+            $selectedIds = [];
+            $editableIds = [];
+        }
 
         if (
             $fullName === ''
@@ -1280,6 +1333,20 @@ public function prospectus()
         if (!$role) {
             return redirect()->back()
                 ->with('error', 'Invalid role selected.');
+        }
+
+        $normalizedRoleName = strtolower(preg_replace(
+            '/[\s_-]+/',
+            '',
+            trim((string) $role['role_name'])
+        ));
+
+        if (
+            ($normalizedRoleName === 'developer' && !$isDeveloper)
+            || ($normalizedRoleName === 'superadmin' && !$this->canAssignSuperAdminRole())
+        ) {
+            return redirect()->back()
+                ->with('error', 'You are not allowed to assign this role.');
         }
 
         $existingUser = $this->db->table('user')
@@ -2035,11 +2102,31 @@ public function prospectus()
 
         $data['canAddRole'] = $permission->hasPermission('roles_permissions', 'add', $userId);
         $data['canEditRole'] = $permission->hasPermission('roles_permissions', 'edit', $userId);
+        $data['canManageSpecialPermission'] = $permission->isDeveloper($userId);
 
         $data['roles'] = $this->db->table('roles')
             ->orderBy('role_id', 'DESC')
             ->get()
             ->getResultArray();
+        $data['protectedRoleIds'] = [];
+        foreach ($data['roles'] as $role) {
+            $normalizedRoleName = strtolower(preg_replace(
+                '/[\s_-]+/',
+                '',
+                trim((string) $role['role_name'])
+            ));
+
+            if ($normalizedRoleName === 'developer') {
+                $data['protectedRoleIds'][] = (int) $role['role_id'];
+            }
+        }
+        $data['selectedRoleIsDeveloper'] = in_array(
+            (int) $roleId,
+            $data['protectedRoleIds'],
+            true
+        );
+        $data['canEditSelectedRole'] = $data['canEditRole']
+            && (!$data['selectedRoleIsDeveloper'] || $data['canManageSpecialPermission']);
 
         $data['modules'] = $this->db->table('modules')
             ->select('module_id, module_name, module_key, route, parent_id, sort_order')
@@ -2100,6 +2187,17 @@ public function prospectus()
             return redirect()->back()
                 ->withInput()
                 ->with('error', 'Role name is required.');
+        }
+
+        $normalizedRoleName = strtolower(preg_replace(
+            '/[\s_-]+/',
+            '',
+            $roleName
+        ));
+        if ($normalizedRoleName === 'developer') {
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'The Developer role is reserved and cannot be created here.');
         }
 
         $existingRole = $this->db->table('roles')
@@ -2209,6 +2307,15 @@ public function prospectus()
                 ->with('error', 'Please select a valid role.');
         }
 
+        $actorId = session()->get('adminloggedid');
+        $permissionService = new \App\Libraries\PermissionService($this->db);
+        $canManageSpecialPermission = $permissionService->isDeveloper($actorId);
+
+        if (!$canManageSpecialPermission && $this->isDeveloperRole($roleId)) {
+            return redirect()->to(base_url('create_role'))
+                ->with('error', 'Only a Developer can change the Developer role permissions.');
+        }
+
         $permissionIds = array_values(array_unique(array_merge(
             $permissionIds,
             $this->getPermanentDashboardPermissionIds()
@@ -2248,6 +2355,31 @@ public function prospectus()
             'intval',
             array_column($oldPermissionRows, 'permission_id')
         );
+
+        $specialPermission = $this->db->table('permissions p')
+            ->select('p.permission_id')
+            ->join('modules m', 'm.module_id = p.module_id')
+            ->where('m.module_key', 'create_user')
+            ->where('p.action_name', 'user_permission_override')
+            ->get()
+            ->getRowArray();
+
+        $specialPermissionId = $specialPermission
+            ? (int) $specialPermission['permission_id']
+            : null;
+
+        if ($specialPermissionId !== null && !$canManageSpecialPermission) {
+            $permissionIds = array_values(array_diff(
+                $permissionIds,
+                [$specialPermissionId]
+            ));
+
+            if (in_array($specialPermissionId, $oldPermissionIds, true)) {
+                $permissionIds[] = $specialPermissionId;
+            }
+
+            $permissionIds = array_values(array_unique($permissionIds));
+        }
 
         $transactionStarted = false;
         $saveStage = 'begin';
@@ -2530,6 +2662,30 @@ public function prospectus()
                 ->with('error', 'User not found.');
         }
 
+        $permissionService = new \App\Libraries\PermissionService($this->db);
+        $actorId = (int) session()->get('adminloggedid');
+        $targetUserId = (int) $id;
+        $isDeveloper = $permissionService->isDeveloper($actorId);
+
+        if (!$isDeveloper && $permissionService->isDeveloper($targetUserId)) {
+            return redirect()->to(base_url('create_user'))
+                ->with('error', 'Developer accounts are protected from changes by other roles.');
+        }
+
+        $data['canEditUserDetails'] = $isDeveloper
+            || $permissionService->hasPermission('create_user', 'edit', $actorId);
+        $data['canEditUserRole'] = $isDeveloper
+            || (
+                $actorId !== $targetUserId
+                && $permissionService->hasPermission('create_user', 'edit', $actorId)
+            );
+        $data['canEditUserOverrides'] = $isDeveloper
+            || $permissionService->hasPermission(
+                'create_user',
+                'user_permission_override',
+                $actorId
+            );
+
         $data['canAssignSuperAdmin'] = $this->canAssignSuperAdminRole();
 
         $roleQuery = $this->db->table('roles')
@@ -2542,6 +2698,20 @@ public function prospectus()
                 $data['roles'],
                 static function ($role) {
                     return strcasecmp(trim((string) $role['role_name']), 'Super Admin') !== 0;
+                }
+            ));
+        }
+        if (!$isDeveloper) {
+            $data['roles'] = array_values(array_filter(
+                $data['roles'],
+                static function ($role) {
+                    $normalizedRoleName = strtolower(preg_replace(
+                        '/[\s_-]+/',
+                        '',
+                        trim((string) $role['role_name'])
+                    ));
+
+                    return $normalizedRoleName !== 'developer';
                 }
             ));
         }
@@ -2669,6 +2839,30 @@ public function prospectus()
             ->where('user_id', $id)
             ->get()
             ->getResultArray();
+        $permissionService = new \App\Libraries\PermissionService($this->db);
+        $actorId = (int) session()->get('adminloggedid');
+        $isDeveloper = $permissionService->isDeveloper($actorId);
+
+        if (!$isDeveloper && $permissionService->isDeveloper((int) $id)) {
+            return redirect()->to(base_url('create_user'))
+                ->with('error', 'Developer accounts are protected from changes by other roles.');
+        }
+
+        $isSelf = $actorId === (int) $id;
+        $canEditUserDetails = $isDeveloper
+            || $permissionService->hasPermission('create_user', 'edit', $actorId);
+        $canEditUserRole = $isDeveloper
+            || (
+                !$isSelf
+                && $permissionService->hasPermission('create_user', 'edit', $actorId)
+            );
+        $canEditUserOverrides = $isDeveloper
+            || $permissionService->hasPermission(
+                'create_user',
+                'user_permission_override',
+                $actorId
+            );
+
         // Form data
         $fullName = trim($this->request->getPost('full_name'));
         $email    = trim($this->request->getPost('email'));
@@ -2677,54 +2871,70 @@ public function prospectus()
         $password = $this->request->getPost('password');
         $roleId   = $this->request->getPost('role_id');
 
-        $selectedIds = $this->normalizePostedPermissionIds(
-            $this->request->getPost('permissions') ?? []
-        );
-        $editableIds = $this->normalizePostedPermissionIds(
-            $this->request->getPost('permission_ids') ?? []
-        );
+        if (!$canEditUserDetails) {
+            $fullName = trim((string) ($user['full_name'] ?? $user['user_name'] ?? ''));
+            $email = trim((string) ($user['email'] ?? ''));
+            $mobile = trim((string) ($user['mobile'] ?? ''));
+            $address = trim((string) ($user['address'] ?? ''));
+            $password = null;
+        }
+
+        if (!$canEditUserRole) {
+            $roleId = $oldUserRole['role_id'] ?? '';
+        }
+
+        $selectedIds = $canEditUserOverrides
+            ? $this->normalizePostedPermissionIds($this->request->getPost('permissions') ?? [])
+            : [];
+        $editableIds = $canEditUserOverrides
+            ? $this->normalizePostedPermissionIds($this->request->getPost('permission_ids') ?? [])
+            : [];
 
         // Basic validation
-        if ($fullName === '' || $email === '') {
+        if ($canEditUserDetails && ($fullName === '' || $email === '')) {
             return redirect()->back()
                 ->withInput()
                 ->with('error', 'Name and Email are required.');
         }
 
-        if ($selectedIds === null || $editableIds === null) {
+        if ($canEditUserOverrides && ($selectedIds === null || $editableIds === null)) {
             return redirect()->back()
                 ->withInput()
                 ->with('error', 'Invalid permission selection.');
         }
 
-        $validPermissionIds = $this->getAssignablePermissionIds();
-        $dashboardPermissionIds = array_values(array_intersect(
-            $this->getPermanentDashboardPermissionIds(),
-            $validPermissionIds
-        ));
-        $editableIds = array_values(array_unique(array_merge(
-            $editableIds,
-            $dashboardPermissionIds
-        )));
-        $selectedIds = array_values(array_unique(array_merge(
-            $selectedIds,
-            $dashboardPermissionIds
-        )));
+        if ($canEditUserOverrides) {
+            $validPermissionIds = $this->getAssignablePermissionIds();
+            $dashboardPermissionIds = array_values(array_intersect(
+                $this->getPermanentDashboardPermissionIds(),
+                $validPermissionIds
+            ));
+            $editableIds = array_values(array_unique(array_merge(
+                $editableIds,
+                $dashboardPermissionIds
+            )));
+            $selectedIds = array_values(array_unique(array_merge(
+                $selectedIds,
+                $dashboardPermissionIds
+            )));
 
-        if (
-            array_diff($editableIds, $validPermissionIds) !== []
-            || array_diff($selectedIds, $editableIds) !== []
-        ) {
-            return redirect()->back()
-                ->withInput()
-                ->with('error', 'Invalid permission selection.');
+            if (
+                array_diff($editableIds, $validPermissionIds) !== []
+                || array_diff($selectedIds, $editableIds) !== []
+            ) {
+                return redirect()->back()
+                    ->withInput()
+                    ->with('error', 'Invalid permission selection.');
+            }
         }
 
         // Duplicate email check
-        $duplicateEmail = $this->db->table('user')
-            ->where('email', $email)
-            ->where('user_id !=', $id)
-            ->countAllResults();
+        $duplicateEmail = $canEditUserDetails
+            ? $this->db->table('user')
+                ->where('email', $email)
+                ->where('user_id !=', $id)
+                ->countAllResults()
+            : 0;
 
         if ($duplicateEmail > 0) {
             return redirect()->back()
@@ -2733,8 +2943,8 @@ public function prospectus()
         }
 
         $canAssignSuperAdmin = $this->canAssignSuperAdminRole();
-        $newRole = null;
-        if ($roleId !== null && $roleId !== '') {
+        $newRole = $canEditUserRole ? null : $oldUserRole;
+        if ($canEditUserRole && $roleId !== null && $roleId !== '') {
             if (!is_scalar($roleId) || !ctype_digit((string) $roleId) || (int) $roleId < 1) {
                 return redirect()->back()
                     ->withInput()
@@ -2746,13 +2956,16 @@ public function prospectus()
                 ->where('status', 1)
                 ->get()
                 ->getRowArray();
+            $normalizedRoleName = strtolower(preg_replace(
+                '/[\s_-]+/',
+                '',
+                trim((string) ($role['role_name'] ?? ''))
+            ));
 
             if (
                 !$role
-                || (
-                    !$canAssignSuperAdmin
-                    && strcasecmp(trim((string) $role['role_name']), 'Super Admin') === 0
-                )
+                || ($normalizedRoleName === 'developer' && !$isDeveloper)
+                || ($normalizedRoleName === 'superadmin' && !$canAssignSuperAdmin)
             ) {
                 return redirect()->back()
                     ->withInput()
@@ -2763,17 +2976,23 @@ public function prospectus()
         }
 
         // Prepare user data
-        $updateData = [
-            'user_name'       => $fullName,
-            'full_name'       => $fullName,
-            'email'           => $email,
-            'mobile'          => $mobile,
-            'address'         => $address,
-            'last_modify_date' => date('Y-m-d H:i:s')
-        ];
+        $lastModifyDate = $user['last_modify_date'] ?? null;
+        $updateData = [];
+
+        if ($canEditUserDetails) {
+            $lastModifyDate = date('Y-m-d H:i:s');
+            $updateData = [
+                'user_name'       => $fullName,
+                'full_name'       => $fullName,
+                'email'           => $email,
+                'mobile'          => $mobile,
+                'address'         => $address,
+                'last_modify_date' => $lastModifyDate
+            ];
+        }
 
         // Update password only when entered
-        if (!empty($password)) {
+        if ($canEditUserDetails && !empty($password)) {
             $updateData['password'] = $password;
         }
 
@@ -2786,32 +3005,36 @@ public function prospectus()
         try {
 
             // 1. Update user details
-            $userUpdated = $this->db->table('user')
-                ->where('user_id', $id)
-                ->update($updateData);
-            if ($userUpdated !== true) {
-                throw new \RuntimeException('User details could not be updated.');
-            }
-
-            // 2. Update user role
-            $rolesDeleted = $this->db->table('user_roles')
-                ->where('user_id', $id)
-                ->delete();
-            if ($rolesDeleted !== true) {
-                throw new \RuntimeException('Existing user role could not be removed.');
-            }
-
-            if ($roleId !== null && $roleId !== '') {
-                $roleInserted = $this->db->table('user_roles')->insert([
-                    'user_id' => $id,
-                    'role_id' => (int) $roleId
-                ]);
-                if ($roleInserted !== true) {
-                    throw new \RuntimeException('User role could not be assigned.');
+            if ($canEditUserDetails) {
+                $userUpdated = $this->db->table('user')
+                    ->where('user_id', $id)
+                    ->update($updateData);
+                if ($userUpdated !== true) {
+                    throw new \RuntimeException('User details could not be updated.');
                 }
             }
 
-            if ($editableIds !== []) {
+            // 2. Update user role
+            if ($canEditUserRole) {
+                $rolesDeleted = $this->db->table('user_roles')
+                    ->where('user_id', $id)
+                    ->delete();
+                if ($rolesDeleted !== true) {
+                    throw new \RuntimeException('Existing user role could not be removed.');
+                }
+
+                if ($roleId !== null && $roleId !== '') {
+                    $roleInserted = $this->db->table('user_roles')->insert([
+                        'user_id' => $id,
+                        'role_id' => (int) $roleId
+                    ]);
+                    if ($roleInserted !== true) {
+                        throw new \RuntimeException('User role could not be assigned.');
+                    }
+                }
+            }
+
+            if ($canEditUserOverrides && $editableIds !== []) {
                 $permissionsDeleted = $this->db->table('user_permissions')
                     ->where('user_id', $id)
                     ->whereIn('permission_id', $editableIds)
@@ -2821,31 +3044,33 @@ public function prospectus()
                 }
             }
 
-            $rolePermissionIds = [];
-            if ($roleId !== null && $roleId !== '') {
-                $rolePermissionRows = $this->db->table('role_permissions')
-                    ->select('permission_id')
-                    ->where('role_id', (int) $roleId)
-                    ->whereIn('permission_id', $editableIds ?: [0])
-                    ->get()
-                    ->getResultArray();
-                $rolePermissionIds = array_map(
-                    'intval',
-                    array_column($rolePermissionRows, 'permission_id')
-                );
-            }
+            if ($canEditUserOverrides) {
+                $rolePermissionIds = [];
+                if ($roleId !== null && $roleId !== '') {
+                    $rolePermissionRows = $this->db->table('role_permissions')
+                        ->select('permission_id')
+                        ->where('role_id', (int) $roleId)
+                        ->whereIn('permission_id', $editableIds ?: [0])
+                        ->get()
+                        ->getResultArray();
+                    $rolePermissionIds = array_map(
+                        'intval',
+                        array_column($rolePermissionRows, 'permission_id')
+                    );
+                }
 
-            foreach ($editableIds as $permissionId) {
-                $isSelected = in_array($permissionId, $selectedIds, true);
-                $isGrantedByRole = in_array($permissionId, $rolePermissionIds, true);
+                foreach ($editableIds as $permissionId) {
+                    $isSelected = in_array($permissionId, $selectedIds, true);
+                    $isGrantedByRole = in_array($permissionId, $rolePermissionIds, true);
 
-                if ($isSelected !== $isGrantedByRole) {
-                    if (!$this->db->table('user_permissions')->insert([
-                        'user_id' => $id,
-                        'permission_id' => $permissionId,
-                        'permission_status' => $isSelected ? 1 : 0
-                    ])) {
-                        throw new \RuntimeException('User permission override update failed.');
+                    if ($isSelected !== $isGrantedByRole) {
+                        if (!$this->db->table('user_permissions')->insert([
+                            'user_id' => $id,
+                            'permission_id' => $permissionId,
+                            'permission_status' => $isSelected ? 1 : 0
+                        ])) {
+                            throw new \RuntimeException('User permission override update failed.');
+                        }
                     }
                 }
             }
@@ -2893,7 +3118,7 @@ public function prospectus()
                 'permission_ids' => $selectedIds,
                 'mobile' => $mobile,
 'address' => $address,
-                'last_modify_date' => $updateData['last_modify_date']
+                'last_modify_date' => $lastModifyDate
             ]
         );
 
@@ -2913,6 +3138,15 @@ public function prospectus()
         if (!$user) {
             return redirect()->to(base_url('create_user'))
                 ->with('error', 'User not found.');
+        }
+
+        $permissionService = new \App\Libraries\PermissionService($this->db);
+        if (
+            !$permissionService->isDeveloper(session()->get('adminloggedid'))
+            && $permissionService->isDeveloper((int) $id)
+        ) {
+            return redirect()->to(base_url('create_user'))
+                ->with('error', 'Developer accounts are protected from changes by other roles.');
         }
 
         // Prevent deleting Super Admin
@@ -3058,6 +3292,27 @@ public function prospectus()
         return $module === null ? null : (int) $module['module_id'];
     }
 
+    private function isDeveloperRole(int $roleId): bool
+    {
+        $role = $this->db->table('roles')
+            ->select('role_name')
+            ->where('role_id', $roleId)
+            ->get()
+            ->getRowArray();
+
+        if (!$role) {
+            return false;
+        }
+
+        $normalizedRoleName = strtolower(preg_replace(
+            '/[\s_-]+/',
+            '',
+            trim((string) $role['role_name'])
+        ));
+
+        return $normalizedRoleName === 'developer';
+    }
+
     private function getFeesReportModuleIds(): array
     {
         $modules = $this->db->table('modules')
@@ -3107,6 +3362,7 @@ public function prospectus()
             ->select('p.permission_id')
             ->join('modules m', 'm.module_id = p.module_id')
             ->where('m.status', 1)
+            ->where('p.action_name !=', 'user_permission_override')
             ->groupStart()
             ->where('m.route IS NOT NULL', null, false);
 

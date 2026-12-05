@@ -16,7 +16,8 @@ class SuperAdminFilter implements FilterInterface
         }
 
         $permissions = new \App\Libraries\PermissionService();
-        if ($permissions->isSuperAdmin($session->get('adminloggedid'))) {
+        $permissionContext = $permissions->getPermissionContext($session->get('adminloggedid'));
+        if ($permissionContext['has_all_permissions']) {
             return null;
         }
 

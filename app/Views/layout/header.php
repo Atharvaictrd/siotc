@@ -165,8 +165,10 @@ $db = \Config\Database::connect();
 $adminId = session()->get('adminloggedid');
 $permissionContext = (new \App\Libraries\PermissionService($db))
     ->getPermissionContext($adminId);
-$isSuperAdmin = $permissionContext['is_super_admin'];
+$hasAllPermissions = $permissionContext['has_all_permissions'];
 $effectivePermissions = $permissionContext['permissions'];
+$canManageUserOverrides = $hasAllPermissions
+    || (($effectivePermissions['create_user']['user_permission_override'] ?? false) === true);
 
 $activeModules = $db->table('modules')
     ->select('module_id, parent_id, module_name, module_key, route, icon, sort_order, is_menu, status')
@@ -186,7 +188,7 @@ foreach ($activeModules as $module) {
 }
 
 $currentUrl = rtrim(current_url(), '/');
-$renderMenu = function ($parentId, $depth = 0) use (&$renderMenu, $modulesByParent, $effectivePermissions, $isSuperAdmin, $currentUrl) {
+$renderMenu = function ($parentId, $depth = 0) use (&$renderMenu, $modulesByParent, $effectivePermissions, $hasAllPermissions, $currentUrl) {
     $parentKey = (string) $parentId;
     if ($parentKey === '0') {
         $parentKey = '';
@@ -204,7 +206,7 @@ $renderMenu = function ($parentId, $depth = 0) use (&$renderMenu, $modulesByPare
         $route = trim((string) ($module['route'] ?? ''));
         $routeUrl = $route !== '' ? base_url(ltrim($route, '/')) : '';
         $moduleKey = (string) ($module['module_key'] ?? '');
-        $canView = $isSuperAdmin
+        $canView = $hasAllPermissions
             || (($effectivePermissions[$moduleKey]['view'] ?? false) === true);
         $hasAccessiblePage = (int) ($module['is_menu'] ?? 0) === 1 && $canView && $routeUrl !== '';
 
@@ -730,7 +732,7 @@ if($isSuperadmin || (isset($user_per_row->CERTIFICATES) && $user_per_row->CERTIF
 ?>
 
 <?php
-if($isSuperadmin || (isset($user_per_row->USER_MANAGEMENT) && $user_per_row->USER_MANAGEMENT !='0')){
+if($isSuperadmin || $canManageUserOverrides || (isset($user_per_row->USER_MANAGEMENT) && $user_per_row->USER_MANAGEMENT !='0')){
 ?>
 <div class="menu-header">Administrator</div>
 <div class="menu-item has-sub <?= (current_url() == base_url('/create_user')) ? 'active' : ''; ?>
@@ -749,11 +751,13 @@ if($isSuperadmin || (isset($user_per_row->USER_MANAGEMENT) && $user_per_row->USE
 <div class="menu-text">Create User </div>
 </a>
 </div>
+<?php if($isSuperadmin || (isset($user_per_row->USER_MANAGEMENT) && $user_per_row->USER_MANAGEMENT !='0')): ?>
 <div class="menu-item">
 <a href="<?= base_url(); ?>permission-panel" class="menu-link">
 <div class="menu-text">Permission Panel </div>
 </a>
 </div>
+<?php endif; ?>
 </div>
 </div>
 <div class="menu-item">

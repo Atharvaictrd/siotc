@@ -30,6 +30,7 @@
 
                 <?= csrf_field() ?>
 
+                <?php if ($canEditUserDetails): ?>
                 <div class="row mb-3">
                     <label class="col-md-3 col-form-label">Full Name</label>
                     <div class="col-md-6">
@@ -83,11 +84,13 @@
                                   rows="3"><?= esc($user->address ?? '') ?></textarea>
                     </div>
                 </div>
+                <?php endif; ?>
 
                 <hr>
 
                 <h5 class="mb-3">Role & Permissions</h5>
 
+                <?php if ($canEditUserRole): ?>
                 <div class="row mb-4">
                     <label class="col-md-3 col-form-label">Select Role</label>
 
@@ -115,7 +118,9 @@
                         </button>
                     </div>
                 </div>
+                <?php endif; ?>
 
+                <?php if ($canEditUserOverrides): ?>
                 <hr>
 
                 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -420,6 +425,11 @@
                 <?php else: ?>
                     <div class="alert alert-warning">
                         No modules available.
+                    </div>
+                <?php endif; ?>
+                <?php else: ?>
+                    <div class="alert alert-info">
+                        You can edit individual permissions only if you are a Developer or your role has User Permission - Override.
                     </div>
                 <?php endif; ?>
 
