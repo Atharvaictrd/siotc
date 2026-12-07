@@ -102,10 +102,26 @@ session()->set('role_name', $userRole['role_name'] ?? 'Unknown');
     }
 
 
-    public function dashboard()
-    {
-        return view('index');
-    }
+public function dashboard()
+{
+    $permission = new \App\Libraries\PermissionService($this->db);
+    $userId = (int) session()->get('adminloggedid');
+
+    $data['dashboardCards'] = [
+        'total_admission' => $permission->hasPermission('student_search', 'view', $userId),
+        'total_prospectus' => $permission->hasPermission('prospectus_report', 'view', $userId),
+        'total_enquiry' => $permission->hasPermission('list_student_enquiry', 'view', $userId),
+        'today_fees_collection' => $permission->hasPermission('daily_collection_report', 'view', $userId),
+        'student_search' => $permission->hasPermission('student_search', 'view', $userId),
+        'daily_attendance' => $permission->hasPermission('student_attendance_daily', 'view', $userId),
+        'database_backup' => $permission->hasPermission('database_backup', 'view', $userId),
+        'add_student' => $permission->hasPermission('student_admission', 'add', $userId),
+        'create_user' => $permission->hasPermission('create_user', 'add', $userId),
+    ];
+
+    return view('index', $data);
+}
+
     public function logout()
     {
 
@@ -3405,6 +3421,7 @@ public function create_menu()
     $data['canDeleteMenu'] = $permission->hasPermission('create_menu', 'delete', $userId);
 
     $data['modules'] = $this->db->table('modules')
+        ->where('is_menu', 1)
         ->orderBy('parent_id', 'ASC')
         ->orderBy('sort_order', 'ASC')
         ->get()
@@ -3697,6 +3714,105 @@ public function update_module_menu($id)
     return redirect()->to(base_url('create_menu'))
         ->with('success', 'Sidebar menu updated successfully.');
 }
+
+    public function delete_module_menu($id)
+    {
+        $module = $this->db->table('modules')
+            ->where('module_id', (int) $id)
+            ->get()
+            ->getRowArray();
+
+        if (!$module) {
+            return redirect()->to(base_url('create_menu'))
+                ->with('error', 'Menu not found.');
+        }
+
+        if ($this->db->transBegin() !== true) {
+            return redirect()->to(base_url('create_menu'))
+                ->with('error', 'Unable to start menu deletion.');
+        }
+
+        try {
+            $moduleIds = [(int) $id];
+            $visited = [(int) $id => true];
+            $pending = [(int) $id];
+
+            while ($pending !== []) {
+                $parentId = array_shift($pending);
+                $children = $this->db->table('modules')
+                    ->select('module_id')
+                    ->where('parent_id', $parentId)
+                    ->get()
+                    ->getResultArray();
+
+                foreach ($children as $child) {
+                    $childId = (int) $child['module_id'];
+                    if (!isset($visited[$childId])) {
+                        $visited[$childId] = true;
+                        $moduleIds[] = $childId;
+                        $pending[] = $childId;
+                    }
+                }
+            }
+
+            $permissions = $this->db->table('permissions')
+                ->select('permission_id')
+                ->whereIn('module_id', $moduleIds)
+                ->get()
+                ->getResultArray();
+            $permissionIds = array_column($permissions, 'permission_id');
+
+            if ($permissionIds !== []) {
+                foreach (['role_permissions', 'user_permissions'] as $table) {
+                    if ($this->db->table($table)
+                        ->whereIn('permission_id', $permissionIds)
+                        ->delete() !== true
+                    ) {
+                        throw new \RuntimeException('Menu permission assignments could not be deleted.');
+                    }
+                }
+
+                if ($this->db->table('permissions')
+                    ->whereIn('permission_id', $permissionIds)
+                    ->delete() !== true
+                ) {
+                    throw new \RuntimeException('Menu permissions could not be deleted.');
+                }
+            }
+
+            foreach (array_reverse($moduleIds) as $moduleId) {
+                $deleted = $this->db->table('modules')
+                    ->where('module_id', $moduleId)
+                    ->delete();
+
+                if ($deleted !== true || $this->db->affectedRows() !== 1) {
+                    throw new \RuntimeException('Menu could not be deleted.');
+                }
+            }
+
+            if ($this->db->transStatus() === false || $this->db->transCommit() !== true) {
+                throw new \RuntimeException('Menu deletion failed.');
+            }
+        } catch (\Throwable $e) {
+            $this->db->transRollback();
+            log_message('error', 'Delete Module Menu Error: ' . $e->getMessage());
+
+            return redirect()->to(base_url('create_menu'))
+                ->with('error', 'Unable to delete menu.');
+        }
+
+        activity_log(
+            'Menu Management',
+            'DELETE',
+            'Sidebar menu and its submenus deleted',
+            (int) $id,
+            ['module_ids' => $moduleIds],
+            null
+        );
+
+        return redirect()->to(base_url('create_menu'))
+            ->with('success', 'Menu deleted successfully.');
+    }
 
     public function delete_custom_menu($id)
     {

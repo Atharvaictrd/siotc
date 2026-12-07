@@ -50,6 +50,9 @@ body{
 .app-sidebar .menu .menu-item .menu-submenu .menu-item.active:after {
     border-color: #348fe2 !important;
 }
+.app-sidebar .menu .menu-submenu .menu-item > .menu-link > .menu-icon {
+    display: none !important;
+}
 .app-sidebar .menu .menu-item.active>.menu-link .menu-icon {
     color: white !important;
 }

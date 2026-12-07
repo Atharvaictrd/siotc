@@ -1,4 +1,4 @@
-// application/helpers/academic_helper.php
+<!-- // application/helpers/academic_helper.php -->
 
 <?php
 

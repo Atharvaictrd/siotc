@@ -186,7 +186,7 @@
                                             <form action="<?= base_url('delete_module_menu/' . $module['module_id']) ?>"
                                                   method="post"
                                                   style="display:inline"
-                                                  onsubmit="return confirm('Are you sure you want to delete this menu?')">
+                                                  onsubmit="return confirm('Are you sure you want to delete this menu and its submenus?')">
                                                 <?= csrf_field() ?>
                                                 <button type="submit"
                                                         class="btn btn-sm btn-danger">

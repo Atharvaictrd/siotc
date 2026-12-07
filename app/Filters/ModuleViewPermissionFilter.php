@@ -11,6 +11,13 @@ class ModuleViewPermissionFilter implements FilterInterface
     private const ACTION_ROUTE_PERMISSIONS = [
         'student_enquiry' => ['student_enquiry', 'view'],
         'list_student_enquiry' => ['list_student_enquiry', 'view'],
+        'student_search' => ['student_search', 'view'],
+        'prospectus_report' => ['prospectus_report', 'view'],
+        'daily_collection_report' => ['daily_collection_report', 'view'],
+        'stu_attendence_daily' => ['student_attendance_daily', 'view'],
+        'download-backup' => ['database_backup', 'view'],
+        'student_admission/new_admission' => ['student_admission', 'add'],
+        'create_user' => ['create_user', 'add'],
         'create_enquiry' => ['student_enquiry', 'add'],
         'delete_enquiry' => ['student_enquiry', 'delete'],
         'delete_list_student_enquiry' => ['list_student_enquiry', 'delete'],
@@ -47,6 +54,7 @@ class ModuleViewPermissionFilter implements FilterInterface
         'save_module_menu' => ['create_menu', 'add'],
         'edit_module_menu' => ['create_menu', 'edit'],
         'update_module_menu' => ['create_menu', 'edit'],
+        'delete_module_menu' => ['create_menu', 'delete'],
         'delete_custom_menu' => ['create_menu', 'delete'],
     ];
 

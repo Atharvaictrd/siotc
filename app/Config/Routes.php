@@ -352,6 +352,7 @@ $routes->get('create_menu', 'Admin::create_menu');
 $routes->post('save_module_menu', 'Admin::save_module_menu');
 $routes->get('edit_module_menu/(:num)', 'Admin::edit_module_menu/$1');
 $routes->post('update_module_menu/(:num)', 'Admin::update_module_menu/$1');
+$routes->post('delete_module_menu/(:num)', 'Admin::delete_module_menu/$1');
 $routes->post('delete_custom_menu/(:num)', 'Admin::delete_custom_menu/$1');
 });
 });
