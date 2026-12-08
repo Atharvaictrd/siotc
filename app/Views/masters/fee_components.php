@@ -70,6 +70,8 @@
 <div class="col-lg-8">
 <?php if ($canAdd): ?>
 <button type="submit" class="btn btn-primary">Insert</button>
+<?php else: ?>
+<small class="text-danger">You don't have access.</small>
 <?php endif; ?>
 <button type="reset" class="btn btn-danger">Cancel</button>
 </div>
@@ -151,6 +153,8 @@
               <!--<span class="fa fa-success fw-fa"></span> -->
               <span class="fa fa-edit fw-fa"></span>
               </a>
+            <?php else: ?>
+              <small class="text-danger">You don't have access.</small>
             <?php endif; ?>
             <?php if ($canDelete): ?>
               <a title="Remove" href="<?=base_url();?>masters/delete_fee_components/<?=$row['fee_component_id'];?>"  
@@ -158,6 +162,8 @@
               class="btn btn-danger btn-sm">
               <span class="fa fa-trash fw-fa"></span>
               </a>
+            <?php else: ?>
+              <small class="text-danger">You don't have access.</small>
             <?php endif; ?>
         </td>
         </tr>

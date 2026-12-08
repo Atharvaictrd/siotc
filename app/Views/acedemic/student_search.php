@@ -347,6 +347,8 @@ class="odd gradeX clickable-row" data-href='<?=base_url();?>student_admission_fo
               >
               <img src="<?=base_url();?>public/record_drop.png" height="12" width="12">
               </a>
+    <?php else: ?>
+        <small class="text-danger">You don't have access.</small>
     <?php endif; ?>
               </td>
 </tr>

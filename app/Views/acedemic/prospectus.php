@@ -225,6 +225,8 @@ $no = ($enq->prospect_no ?? 0) + 1;
                     <button type="reset" class="btn btn-danger col-xl-3">Cancel</button>
                   </div>
                 </div>
+              <?php else: ?>
+                <small class="text-danger">You don't have access.</small>
               <?php endif; ?>
           </form>
         </div>
@@ -390,6 +392,8 @@ $no = ($enq->prospect_no ?? 0) + 1;
                       onclick="return confirm('Are you sure you want to reset this data?');">
                       <i class="fa fa-trash-can" style="color:red;font-size:20px;"></i>
                     </a>
+                  <?php else: ?>
+                    <small class="text-danger">You don't have access.</small>
                   <?php endif; ?>
                 </td>
               </tr>

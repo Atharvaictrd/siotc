@@ -206,6 +206,8 @@ if(isset($_POST['search'])){
     
     <?php if (!empty($canAdd)): ?>
     <input type="submit" name="section" value="Insert"  class="btn btn-warning col-xl-4">
+    <?php else: ?>
+    <small class="text-danger">You don't have access.</small>
     <?php endif; ?>
     
 </div>

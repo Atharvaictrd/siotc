@@ -169,6 +169,7 @@ $n=1;
 
 <td valign="middle" align="center">
     <?= $row['scholarship_status'] == 1 ? 'Active' : 'Inactive'; ?>
+    <br><small class="text-danger">You don't have access.</small>
 </td>
 
 <?php endif; ?>

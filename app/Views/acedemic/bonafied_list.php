@@ -209,15 +209,19 @@ if($st_row->section =='1'){
            class="btn btn-warning">
             Print
         </a>
+    <?php else: ?>
+        <small class="text-danger">You don't have access.</small>
 
     <?php endif; ?>
 
-    <?php if (canAccess('bonafied', 'edit')): ?>
+    <?php if (canAccess('bonafied_list', 'edit')): ?>
 
         <a href="<?= base_url(); ?>bonafied"
            class="btn btn-primary">
             Edit
         </a>
+    <?php else: ?>
+        <small class="text-danger">You don't have access.</small>
 
     <?php endif; ?>
 

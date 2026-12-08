@@ -79,7 +79,18 @@ endif
           <small style="color:red;"><?= isset($validation) ? $validation->getError('conf_password') : '' ?></small></div>
     </div>
 <div class="form-group row">
-    <div class="col-xl-6 offset-xl-4"><button type="submit" class="btn btn-md-6 btn-info">Save</button></div>
+    <div class="col-xl-6 offset-xl-4">
+        <button type="submit"
+                class="btn btn-md-6 btn-info"
+                <?= empty($canUpdatePassword) ? 'disabled title="You do not have permission to change password."' : '' ?>>
+            Save
+        </button>
+        <?php if (empty($canUpdatePassword)): ?>
+            <div class="alert alert-danger mt-2 mb-0" role="alert">
+                You do not have permission
+            </div>
+        <?php endif; ?>
+    </div>
  
 </form>
 </div>

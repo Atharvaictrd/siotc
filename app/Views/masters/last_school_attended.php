@@ -52,6 +52,8 @@
 <div class="col-lg-8">
 <?php if ($canAdd): ?>
 <button type="submit" class="btn btn-primary">Insert</button>
+<?php else: ?>
+<small class="text-danger">You don't have access.</small>
 <?php endif; ?>
 </div>
 </div>
@@ -121,6 +123,8 @@
               >
               <img src="<?=base_url();?>public/record_drop.png" height="12" width="12">
               </a>
+              <?php else: ?>
+              <small class="text-danger">You don't have access.</small>
               <?php endif; ?>
         </td>
    

@@ -285,6 +285,8 @@ if($row2->program_sem == 'Sem I' || $row2->program_sem == 'DIR II Year'){
 <?php if (!empty($canAddStudentEnquiry)): ?>
 <button type="submit" class="btn btn-primary">Submit</button>
 <button type="reset" class="btn btn-primary">Cancel</button>
+<?php else: ?>
+<small class="text-danger">You don't have access.</small>
 <?php endif; ?>
 </div>
 </div>
@@ -379,6 +381,8 @@ $class3 = implode(', ', $program_names);
                                   <!--<a href="id=<?php echo $fees_collection->enquiry_no;?>" ><i class="fa fa-pen-to-square" style="color:blue;font-size:20px;"></i></a> / -->
                               <?php if (!empty($canDeleteStudentEnquiry)): ?>
                               <a href="<?php echo base_url('delete_enquiry/'.$fees_collection->enquiry_no); ?>" onclick="return confirm('Are you sure you want to reset this data?');"><i class="fa fa-trash-can" style="color:red;font-size:20px;"></i></a>
+                              <?php else: ?>
+                              <small class="text-danger">You don't have access.</small>
                               <?php endif; ?>
                               </td>
                               <td ><?php echo $fees_collection->enquiry_date;?></td>

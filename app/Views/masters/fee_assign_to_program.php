@@ -216,6 +216,8 @@
                                 <div class="col-lg-8">
                                     <?php if ($canAdd): ?>
                                     <button type="submit" class="btn btn-primary" name="insert">Insert</button>
+                                    <?php else: ?>
+                                    <small class="text-danger">You don't have access.</small>
                                     <?php endif; ?>
                                     <button type="reset" class="btn btn-danger">Cancel</button>
                                 </div>

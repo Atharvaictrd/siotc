@@ -120,12 +120,12 @@
                 </div>
                 <?php endif; ?>
 
-                <?php if ($canEditUserOverrides): ?>
                 <hr>
 
                 <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h5>Individual Permissions</h5>
+                    <h5><?= $canEditUserOverrides ? 'Individual Permissions' : 'Current Permissions' ?></h5>
 
+                    <?php if ($canEditUserOverrides): ?>
                     <div class="d-flex align-items-center flex-wrap" style="margin-left:12px;">
                         <label style="margin:0 10px 0 0; white-space:nowrap;">
                             <input type="checkbox"
@@ -148,11 +148,23 @@
                             Expand all groups
                         </button>
                     </div>
+                    <?php else: ?>
+                    <button type="button"
+                            id="toggle-all-groups"
+                            class="btn btn-sm btn-outline-secondary"
+                            onclick="toggleAllGroups()">
+                        Expand all groups
+                    </button>
+                    <?php endif; ?>
                 </div>
 
                 <p class="text-muted">
+                    <?php if ($canEditUserOverrides): ?>
                     Select the permissions this user should have.
                     These selections will override the role's default permissions.
+                    <?php else: ?>
+                    This user's effective permissions are shown below in read-only mode.
+                    <?php endif; ?>
                 </p>
 
                 <?php
@@ -318,8 +330,10 @@
                                             <td class="text-center">
                                                 <?php if (isset($permissionMap[$module['module_id']][$action])): ?>
                                                     <?php $permissionId = (int) $permissionMap[$module['module_id']][$action]; ?>
+                                                    <?php if ($canEditUserOverrides): ?>
                                                     <input type="hidden" name="permission_ids[]" value="<?= $permissionId ?>">
                                                     <input type="hidden" name="permissions[]" value="<?= $permissionId ?>">
+                                                    <?php endif; ?>
                                                     <input type="checkbox"
                                                            class="dashboard-permission-locked"
                                                            value="<?= $permissionId ?>"
@@ -345,6 +359,7 @@
                                 <i class="fa fa-folder text-warning"></i>
                                 <strong><?= esc($groupName) ?></strong>
                                 <span class="pull-right">
+                                    <?php if ($canEditUserOverrides): ?>
                                     <label style="font-weight:normal; margin:0 4px 0 8px; white-space:nowrap;"
                                            onclick="event.stopPropagation()">
                                         <input type="checkbox"
@@ -354,6 +369,7 @@
                                                onchange="selectPermissionGroup(this)">
                                         Select all
                                     </label>
+                                    <?php endif; ?>
                                     &nbsp;
                                     <i class="fa fa-chevron-down group-arrow"></i>
                                 </span>
@@ -367,6 +383,7 @@
                                                 <th>Module / Page</th>
                                                 <?php foreach ($actions as $action): ?>
                                                     <th class="text-center">
+                                                        <?php if ($canEditUserOverrides): ?>
                                                         <label style="white-space:nowrap;margin:0;">
                                                             <input type="checkbox"
                                                                    class="action-select-all"
@@ -376,6 +393,9 @@
                                                                    onchange="selectPermissionAction(this)">
                                                             <?= ucfirst($action) ?>
                                                         </label>
+                                                        <?php else: ?>
+                                                            <?= ucfirst($action) ?>
+                                                        <?php endif; ?>
                                                     </th>
                                                 <?php endforeach; ?>
                                             </tr>
@@ -400,11 +420,13 @@
                                                                 <td class="text-center">
                                                                     <?php if (isset($permissionMap[$rowModule['module_id']][$action])): ?>
                                                                         <?php $permissionId = (int) $permissionMap[$rowModule['module_id']][$action]; ?>
+                                                                        <?php if ($canEditUserOverrides): ?>
                                                                         <input type="hidden" name="permission_ids[]" value="<?= $permissionId ?>">
+                                                                        <?php endif; ?>
                                                                         <input type="checkbox"
                                                                                class="user-permission"
                                                                                data-action="<?= $action ?>"
-                                                                               name="permissions[]"
+                                                                               <?= $canEditUserOverrides ? 'name="permissions[]"' : 'disabled' ?>
                                                                                value="<?= $permissionId ?>"
                                                                                <?= in_array($permissionId, $assignedPermissions, true) ? 'checked' : '' ?>>
                                                                     <?php else: ?>
@@ -425,11 +447,6 @@
                 <?php else: ?>
                     <div class="alert alert-warning">
                         No modules available.
-                    </div>
-                <?php endif; ?>
-                <?php else: ?>
-                    <div class="alert alert-info">
-                        You can edit individual permissions only if you are a Developer or your role has User Permission - Override.
                     </div>
                 <?php endif; ?>
 

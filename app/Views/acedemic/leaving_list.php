@@ -239,13 +239,17 @@ if($sl_row->date_of_leaving){
                href="<?= base_url(); ?>cer_leaving_print_final?reg_no=<?= $reg; ?>&session=<?= $st_row->session_year; ?>">
                 Print
             </a>
+        <?php else: ?>
+            <small class="text-danger">You don't have access.</small>
         <?php endif; ?>
 
-        <?php if (canAccess('leaving', 'edit')): ?>
+        <?php if (canAccess('leaving_list', 'edit')): ?>
             <a class="edit"
                href="<?= base_url(); ?>cert_leaving?reg_no=<?= $reg; ?>&session=<?= $st_row->session_year; ?>">
                 Edit L.C
             </a>
+        <?php else: ?>
+            <small class="text-danger">You don't have access.</small>
         <?php endif; ?>
 
     <?php endif; ?>

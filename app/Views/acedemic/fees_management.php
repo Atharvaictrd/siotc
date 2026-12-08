@@ -262,7 +262,7 @@ Fees Paid</th>
 </table>
 </form>
 <?php else: ?>
-    <div class="alert alert-info">You do not have permission to add management concession.</div>
+    <small class="text-danger">You don't have access.</small>
 <?php endif; ?>
 </div>
 

@@ -913,6 +913,10 @@ public function fee_assign_to_program1(){
 }
 public function search_fee_assign_to_program_list(){
     $db = \Config\Database::connect();
+    $permissionService = new \App\Libraries\PermissionService($db);
+    $userId = session()->get('adminloggedid');
+    $data['canEdit'] = $permissionService->hasPermission('fee_assign_to_program_list', 'edit', $userId);
+    $data['canDelete'] = $permissionService->hasPermission('fee_assign_to_program_list', 'delete', $userId);
      $data['active_tab'] = "search_fee_assign_to_program_list";
       $data['no_fee_assign_to_program_list'] = "yes";
       

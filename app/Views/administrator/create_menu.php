@@ -1,6 +1,16 @@
 <?= $this->extend('layout/tempmain') ?>
 <?= $this->section('content') ?>
-
+<style>
+    .menu-type-badge {
+        background-color: #e0f2fe !important;
+        color: #075985 !important;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 6px 10px;
+        border-radius: 4px;
+        display: inline-block;
+    }
+</style>
 <div id="content" class="app-content">
     <div class="container-fluid">
 
@@ -120,12 +130,61 @@
             $parentId = (int) ($module['parent_id'] ?? 0);
             return $moduleMap[$parentId]['module_name'] ?? '-';
         };
+
+        $sortByDisplayOrder = static function (&$items) {
+            usort($items, static function ($a, $b) {
+                $orderComparison = (int) ($a['sort_order'] ?? 0) <=> (int) ($b['sort_order'] ?? 0);
+                if ($orderComparison !== 0) {
+                    return $orderComparison;
+                }
+
+                return strcmp((string) ($a['module_name'] ?? ''), (string) ($b['module_name'] ?? ''));
+            });
+        };
+
+        $modulesByParent = [];
+        foreach ($modules as $module) {
+            $parentId = (int) ($module['parent_id'] ?? 0);
+            $modulesByParent[$parentId][] = $module;
+        }
+
+        foreach ($modulesByParent as &$childModules) {
+            $sortByDisplayOrder($childModules);
+        }
+        unset($childModules);
+
+        $sortedModules = [];
+        $appendModuleHierarchy = static function ($parentId) use (&$appendModuleHierarchy, &$sortedModules, $modulesByParent) {
+            foreach ($modulesByParent[$parentId] ?? [] as $module) {
+                if (isset($sortedModules[(int) $module['module_id']])) {
+                    continue;
+                }
+
+                $sortedModules[(int) $module['module_id']] = $module;
+                $appendModuleHierarchy((int) $module['module_id']);
+            }
+        };
+
+        $menuRoots = array_values(array_filter($modules, static function ($module) {
+            return (int) ($module['parent_id'] ?? 0) === 0
+                && (int) ($module['is_menu'] ?? 0) === 1;
+        }));
+        $sortByDisplayOrder($menuRoots);
+
+        foreach ($menuRoots as $menuRoot) {
+            $rootId = (int) $menuRoot['module_id'];
+            if (!isset($sortedModules[$rootId])) {
+                $sortedModules[$rootId] = $menuRoot;
+            }
+            $appendModuleHierarchy($rootId);
+        }
+        $sortedModules = array_values($sortedModules);
         ?>
 
         <div class="panel panel-inverse">
             <div class="panel-heading">
                 <h4 class="panel-title">
-                    All Sidebar Menus (<?= count($modules) ?>)
+                    All Sidebar Menus (<?= count($sortedModules) ?>)
                 </h4>
             </div>
 
@@ -147,23 +206,23 @@
                     <tbody>
                         <?php if (!empty($modules)): ?>
 
-                            <?php foreach ($modules as $module): ?>
+                            <?php foreach ($sortedModules as $module): ?>
                                 <tr>
                                     <td><?= esc($module['module_id']) ?></td>
 
                                     <td>
                                         <?php
                                         $type = $getMenuType($module);
-                                        $indent = $type === 'Submenu' ? '↳ ' :
-                                                  ($type === 'Parent Menu' ? '　↳ ' : '');
+                                        $indent = $type === 'Submenu' ? '&nbsp;&nbsp;&nbsp;&nbsp;↳ ' :
+                                                  ($type === 'Parent Menu' ? '&nbsp;↳ ' : '');
                                         ?>
                                         <?= $indent . esc($module['module_name']) ?>
                                     </td>
 
                                     <td>
-                                        <span class="badge badge-info">
-                                            <?= esc($type) ?>
-                                        </span>
+<span class="badge menu-type-badge">
+    <?= esc($type) ?>
+</span>
                                     </td>
 
                                     <td><?= esc($getParentName($module)) ?></td>
@@ -189,7 +248,9 @@
                                                   onsubmit="return confirm('Are you sure you want to delete this menu and its submenus?')">
                                                 <?= csrf_field() ?>
                                                 <button type="submit"
-                                                        class="btn btn-sm btn-danger">
+                                                        class="btn btn-sm btn-danger"
+                                                        disabled    
+                                                        title="Delete is temporarily disabled">
                                                     <i class="fa fa-trash"></i>
                                                 </button>
                                             </form>
@@ -334,6 +395,24 @@
 <script>
 const allModules = <?= json_encode($parentMenus) ?>;
 
+allModules.sort((a, b) => {
+    const aParentId = parseInt(a.parent_id || 0);
+    const bParentId = parseInt(b.parent_id || 0);
+
+    if (aParentId !== bParentId) {
+        return aParentId - bParentId;
+    }
+
+    const aOrder = parseInt(a.sort_order || 0);
+    const bOrder = parseInt(b.sort_order || 0);
+
+    if (aOrder !== bOrder) {
+        return aOrder - bOrder;
+    }
+
+    return String(a.module_name).localeCompare(String(b.module_name));
+});
+
 document.getElementById('menu_type').addEventListener('change', function () {
 
     const type = this.value;
@@ -375,7 +454,9 @@ document.getElementById('menu_type').addEventListener('change', function () {
         if (allowed) {
             const option = document.createElement('option');
             option.value = module.module_id;
-            option.textContent = module.module_name;
+            option.textContent = type === 'submenu'
+                ? '↳ ' + module.module_name
+                : module.module_name;
             parentSelect.appendChild(option);
         }
     });

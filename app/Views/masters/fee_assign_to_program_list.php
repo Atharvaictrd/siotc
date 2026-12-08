@@ -232,16 +232,24 @@ $count++;
 						
 						<tr>
 						    <td align="center">
+            <?php if ($canEdit): ?>
 			<a title="Edit" href="<?=base_url();?>masters/edit_fee_program_list/<?=$row->fee_assign_id;?>" style="margin-right: 5px">
               <span class="fa fa-edit fw-fa" style="font-size: 1rem;color: #00acac;"></span>
               </a>
-             
+            <?php else: ?>
+              <small class="text-danger">You don't have access.</small>
+            <?php endif; ?>
+            <?php if ($canDelete): ?>
               <a title="Remove" href="<?=base_url();?>masters/delete_fee_assign_to_program_list/<?=$row->fee_assign_id;?>"  
               onclick="if (confirm('Are you sure You want to delete.?')){return true;}else{event.stopPropagation(); event.preventDefault();};" 
               >
               <span class="fa fa-trash fw-fa" style="    font-size: 1rem;
     color: red;"></span>
-              </a></td>
+              </a>
+            <?php else: ?>
+              <small class="text-danger">You don't have access.</small>
+            <?php endif; ?>
+            </td>
 						    <td align="center"><span class="style5" ><?php echo $count;?></span></td>
 							<td  align="center"><?=$row->class;?></td>
 							<td  align="center"><?=$row->sem;?></td>

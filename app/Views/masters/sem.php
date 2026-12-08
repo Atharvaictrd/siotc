@@ -80,6 +80,8 @@ foreach ($class_query->getResult() as $row) {
 <div class="col-lg-8">
 <?php if ($canAdd): ?>
 <button type="submit" class="btn btn-primary">Insert</button>
+<?php else: ?>
+<small class="text-danger">You don't have access.</small>
 <?php endif; ?>
 </div>
 </div>
@@ -139,6 +141,8 @@ foreach ($class_query->getResult() as $row) {
             <a title="Edit" href="<?=base_url();?>masters/edit_sem/<?=$row->program_sem_id;?>" style="margin-right: 5px;">
               <span class="fa fa-edit fw-fa text-success"></span>
               </a>
+            <?php else: ?>
+              <small class="text-danger">You don't have access.</small>
             <?php endif; ?>
             <?php if ($canDelete): ?>
               <a title="Remove" href="<?=base_url();?>masters/delete_sem/<?=$row->program_sem_id;?>"  
@@ -146,6 +150,8 @@ foreach ($class_query->getResult() as $row) {
               >
               <img src="<?=base_url();?>public/record_drop.png" height="12" width="12">
               </a>
+            <?php else: ?>
+              <small class="text-danger">You don't have access.</small>
             <?php endif; ?>
         </td>
         </tr>

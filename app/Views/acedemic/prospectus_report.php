@@ -246,7 +246,7 @@ $count = 0;
                               <?php if (!empty($canAdd)): ?>
                               <td><a class="btn btn-sm btn-warning" href="<?= base_url('student_admission/new_admission') ?>?id=<?php echo $fees_collection['prospect_no'];?>">Admission</a></td>
                               <?php else: ?>
-                              <td></td>
+                              <td><small class="text-danger">You don't have access.</small></td>
                               <?php endif; ?>
                              <?php } ?>
                               <td ><?php echo $i;?></td>
@@ -265,6 +265,8 @@ $count = 0;
                                    <!--<a href="id=<?php echo $fees_collection['prospect_id'];?>" ><i class="fa fa-pen-to-square" style="color:blue;font-size:20px;"></i></a> / -->
                                <?php if (!empty($canDelete)): ?>
                                <a href="delete_prospect_report?id=<?php echo $fees_collection['prospect_id'];?>" onclick="return confirm('Are you sure you want to reset this data?');"><i class="fa fa-trash-can" style="color:red;font-size:20px;"></i></a>
+                               <?php else: ?>
+                                <small class="text-danger">You don't have access.</small>
                                <?php endif; ?>
                                </td>
                             </tr>

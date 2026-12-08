@@ -95,6 +95,8 @@ Enquired Student Name</b></div>
 <?php if (!empty($canAddListStudentEnquiry)): ?>
 <input type="submit" name="select_type" class="btn btn-primary" value="Search">
 <button type="reset" class="btn btn-primary">Cancel</button>
+<?php else: ?>
+<small class="text-danger">You don't have access.</small>
 <?php endif; ?>
 </div>
 </div>
@@ -187,7 +189,7 @@ $s=count($source);
               onclick="if (confirm('Are you sure You want to delete.?')){return true;}else{event.stopPropagation(); event.preventDefault();};" 
               >
               <img src="https://siotc.eduwings.in/public/record_drop.png" height="12" width="12">
-              </a><?php endif; ?></td>
+              </a><?php else: ?><small class="text-danger">You don't have access.</small><?php endif; ?></td>
 </tr>
 <?php endforeach; ?>
 </tbody>

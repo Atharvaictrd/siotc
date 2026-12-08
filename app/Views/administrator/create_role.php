@@ -291,7 +291,26 @@
                             <?php
                             $rootId = (string) $rootModule['module_id'];
                             $rootChildren = $modulesByParent[$rootId] ?? [];
-                            $rootHasOwnPage = !empty($rootModule['route']) || $hasModulePermissions($rootModule);
+                            $hasSameNameChildPage = false;
+                            foreach ($rootChildren as $child) {
+                                if (
+                                    strcasecmp(trim((string) $child['module_name']), trim((string) $rootModule['module_name'])) === 0
+                                    && $hasModulePermissions($child)
+                                ) {
+                                    $hasSameNameChildPage = true;
+                                    break;
+                                }
+                            }
+                            $rootPermissionIds = array_values($permissionIdsByModule[$rootId] ?? []);
+                            $rootHasAssignedPermissions = array_intersect(
+                                $rootPermissionIds,
+                                $assignedPermissions
+                            ) !== [];
+                            $rootHasOwnPage = !empty($rootModule['route'])
+                                || (
+                                    $hasModulePermissions($rootModule)
+                                    && (!$hasSameNameChildPage || $rootHasAssignedPermissions)
+                                );
                             $sections = [];
 
                             if ($rootHasOwnPage) {

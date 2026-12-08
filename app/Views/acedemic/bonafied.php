@@ -101,6 +101,8 @@ Student Reg. No</b></div>
 <div class="col-lg-6">
 <?php if (!empty($canAddBonafiedCertificate)): ?>
 <input type="submit" class="btn btn-warning col-xl-4" name="submit" id="searchBtn" value="Submit"> 
+<?php else: ?>
+<small class="text-danger">You don't have access.</small>
 <?php endif; ?>
 </div>
 </div>

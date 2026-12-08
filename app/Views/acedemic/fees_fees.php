@@ -472,6 +472,8 @@ Student Name</b></div>
                onclick="window.location.href='<?php echo $_SERVER['PHP_SELF'];?>'">
     </div>
 
+<?php else: ?>
+    <small class="text-danger">You don't have access.</small>
 <?php endif; ?>
 <br>
     </form>

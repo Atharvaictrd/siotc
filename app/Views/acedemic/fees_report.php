@@ -52,6 +52,8 @@
     <td>Scholarship Section</td>
     <td><a href="<?= base_url('fees_report/scholarship') ?>" class="btn btn-xl btn-warning">View</a></td>
 </tr>
+<?php else: ?>
+<tr><td>1</td><td>Scholarship Section</td><td><small class="text-danger">You don't have access.</small></td></tr>
 <?php endif; ?>
 
 <?php if (!empty($allowedFeesPages['fees_collection'])): ?>
@@ -60,6 +62,8 @@
     <td>Fees Collection</td>
     <td><a href="<?= base_url('fees_report/fees') ?>" class="btn btn-xl btn-warning">View</a></td>
 </tr>
+<?php else: ?>
+<tr><td>2</td><td>Fees Collection</td><td><small class="text-danger">You don't have access.</small></td></tr>
 <?php endif; ?>
 
 <?php if (!empty($allowedFeesPages['bus_fees_collection'])): ?>
@@ -68,6 +72,8 @@
     <td>Bus Fees Collection</td>
     <td><a href="<?= base_url('fees_report/bus') ?>" class="btn btn-xl btn-warning">View</a></td>
 </tr>
+<?php else: ?>
+<tr><td>3</td><td>Bus Fees Collection</td><td><small class="text-danger">You don't have access.</small></td></tr>
 <?php endif; ?>
 
 <?php if (!empty($allowedFeesPages['collect_other_fees'])): ?>
@@ -76,6 +82,8 @@
     <td>Collect Other Fees</td>
     <td><a href="<?= base_url('fees_report/collect_other_fee') ?>" class="btn btn-xl btn-warning">View</a></td>
 </tr>
+<?php else: ?>
+<tr><td>4</td><td>Collect Other Fees</td><td><small class="text-danger">You don't have access.</small></td></tr>
 <?php endif; ?>
 
 <?php if (!empty($allowedFeesPages['management_concession'])): ?>
@@ -84,6 +92,8 @@
     <td>Management Concession</td>
     <td><a href="<?= base_url('fees_report/management') ?>" class="btn btn-xl btn-warning">View</a></td>
 </tr>
+<?php else: ?>
+<tr><td>5</td><td>Management Concession</td><td><small class="text-danger">You don't have access.</small></td></tr>
 <?php endif; ?>
 
 <?php if (!empty($allowedFeesPages['change_student_category'])): ?>
@@ -92,6 +102,8 @@
     <td>Change Student Category</td>
     <td><a href="<?= base_url('fees_report/category') ?>" class="btn btn-xl btn-warning">View</a></td>
 </tr>
+<?php else: ?>
+<tr><td>6</td><td>Change Student Category</td><td><small class="text-danger">You don't have access.</small></td></tr>
 <?php endif; ?>
 
 <?php if (!empty($allowedFeesPages['change_student_fees_structure'])): ?>
@@ -100,6 +112,8 @@
     <td>Change Student Fees Structure</td>
     <td><a href="<?= base_url('fees_report/fees_structure') ?>" class="btn btn-xl btn-warning">View</a></td>
 </tr>
+<?php else: ?>
+<tr><td>7</td><td>Change Student Fees Structure</td><td><small class="text-danger">You don't have access.</small></td></tr>
 <?php endif; ?>
 
 <?php if (!empty($allowedFeesPages['fees_report_page'])): ?>
@@ -108,6 +122,8 @@
     <td>Report</td>
     <td><a href="<?= base_url('fees_report/report') ?>" class="btn btn-xl btn-warning">View</a></td>
 </tr>
+<?php else: ?>
+<tr><td>8</td><td>Report</td><td><small class="text-danger">You don't have access.</small></td></tr>
 <?php endif; ?>
 
 </tbody>

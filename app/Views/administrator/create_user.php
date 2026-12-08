@@ -143,6 +143,7 @@
       <!-- CREATE USER -->
       <?php
       $showUserForm = old('full_name') !== null || session()->has('validation');
+      $selectedRoleId = (string) (old('role_id') ?? $selectedRole ?? '');
       ?>
       <div id="userFormPanel"
            class="panel panel-inverse"
@@ -206,7 +207,7 @@
 
                               <?php foreach ($roles as $role): ?>
                                   <option value="<?= $role['role_id'] ?>"
-                                      <?= (string)$selectedRole === (string)$role['role_id'] ? 'selected' : '' ?>>
+                                      <?= $selectedRoleId === (string) $role['role_id'] ? 'selected' : '' ?>>
                                       <?= esc($role['role_name']) ?>
                                   </option>
                               <?php endforeach; ?>
@@ -227,6 +228,8 @@
                   <hr>
 
                   <!-- PERMISSIONS -->
+                  <div id="permissionsSection"
+                       style="<?= $selectedRoleId !== '' ? '' : 'display:none;' ?>">
                   <div class="mb-3 d-flex align-items-center flex-wrap">
                       <strong>Permissions</strong>
 
@@ -479,6 +482,7 @@ if (($module['module_key'] ?? '') === 'fees_report') {
                       </div>
                   <?php endforeach; ?>
 
+                  </div>
                   <?php else: ?>
                       <div class="alert alert-info">
                           Individual permission overrides can only be assigned by a Developer.
@@ -624,6 +628,12 @@ function hideCreateUserForm() {
   }
 
   function loadRolePermissions(roleId) {
+      const permissionsSection = document.getElementById('permissionsSection');
+
+      if (permissionsSection) {
+          permissionsSection.style.display = roleId ? 'block' : 'none';
+      }
+
       document.querySelectorAll('.role-permission').forEach(function(box) {
           box.checked = false;
       });
@@ -650,6 +660,7 @@ function hideCreateUserForm() {
   document.querySelectorAll('.role-permission').forEach(function(box) {
       box.addEventListener('change', updatePermissionSelectionControls);
   });
+  loadRolePermissions(document.getElementById('role_id')?.value || '');
   updatePermissionSelectionControls();
   updateExpandAllButton();
   </script>

@@ -244,7 +244,7 @@ Student Name</b></div>
     </div>
     </form>
     <?php else: ?>
-        <div class="alert alert-info">You do not have permission to add other fees.</div>
+        <small class="text-danger">You don't have access.</small>
     <?php endif; ?>
 </div>
 <div class="hljs-wrapper">

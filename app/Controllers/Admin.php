@@ -1478,7 +1478,9 @@ public function prospectus()
 
 
         $permissionService = new \App\Libraries\PermissionService($this->db);
-        if (!$permissionService->hasPermission('forgot_password_link', 'edit', $adminId)) {
+        $canUpdatePassword = $permissionService->hasPermission('forgot_password_link', 'add', $adminId)
+            || $permissionService->hasPermission('forgot_password_link', 'edit', $adminId);
+        if (!$canUpdatePassword) {
             return redirect()->back()->with(
                 'select_fail',
                 'You do not have permission to change password.'
@@ -1497,7 +1499,8 @@ public function prospectus()
 
         if (!$validation) {
             return view('forget_password', [
-                'validation' => $this->validator
+                'validation' => $this->validator,
+                'canUpdatePassword' => true,
             ]);
         }
 
@@ -2067,7 +2070,13 @@ public function prospectus()
 
     public function forget_password()
     {
-        return view('forget_password');
+        $permissionService = new \App\Libraries\PermissionService($this->db);
+        $userId = session()->get('adminloggedid');
+
+        return view('forget_password', [
+            'canUpdatePassword' => $permissionService->hasPermission('forgot_password_link', 'add', $userId)
+                || $permissionService->hasPermission('forgot_password_link', 'edit', $userId),
+        ]);
     }
 
     public function cert_bonafied()
@@ -3421,7 +3430,7 @@ public function create_menu()
     $data['canDeleteMenu'] = $permission->hasPermission('create_menu', 'delete', $userId);
 
     $data['modules'] = $this->db->table('modules')
-        ->where('is_menu', 1)
+        ->where('status', 1)
         ->orderBy('parent_id', 'ASC')
         ->orderBy('sort_order', 'ASC')
         ->get()
@@ -3525,8 +3534,14 @@ $data['customMenus'] = $menuModel
         $counter++;
     }
 
-    // Insert menu
+    // Create the menu page and its assignable actions together.
+    $transactionStarted = false;
     try {
+        if ($this->db->transBegin() !== true) {
+            throw new \RuntimeException('Unable to start menu creation transaction.');
+        }
+        $transactionStarted = true;
+
         $moduleCreated = $this->db->table('modules')->insert([
             'parent_id'  => $parentId,
             'module_name' => $menuName,
@@ -3537,7 +3552,34 @@ $data['customMenus'] = $menuModel
             'is_menu'     => 1,
             'status'      => 1
         ]);
+
+        if (!$moduleCreated) {
+            throw new \RuntimeException('Menu record could not be created.');
+        }
+
+        $moduleId = (int) $this->db->insertID();
+
+        if ($route !== '') {
+            $permissions = [];
+            foreach (['view', 'add', 'edit', 'delete'] as $action) {
+                $permissions[] = [
+                    'module_id' => $moduleId,
+                    'action_name' => $action,
+                ];
+            }
+
+            if ($this->db->table('permissions')->insertBatch($permissions) !== count($permissions)) {
+                throw new \RuntimeException('Menu permissions could not be created.');
+            }
+        }
+
+        if ($this->db->transStatus() === false || $this->db->transCommit() !== true) {
+            throw new \RuntimeException('Menu creation transaction failed.');
+        }
     } catch (\Throwable $e) {
+        if ($transactionStarted) {
+            $this->db->transRollback();
+        }
         log_message('error', 'Create Menu Error: ' . $e->getMessage());
 
         return redirect()->back()
@@ -3545,13 +3587,6 @@ $data['customMenus'] = $menuModel
             ->with('error', 'Menu could not be created.');
     }
 
-    if (!$moduleCreated) {
-        return redirect()->back()
-            ->withInput()
-            ->with('error', 'Menu could not be created.');
-    }
-
-    $moduleId = (int) $this->db->insertID();
     activity_log(
         'Menu Management',
         'CREATE',

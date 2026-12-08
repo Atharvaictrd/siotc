@@ -133,6 +133,8 @@
               <div class="col-xl-6">
                 <?php if (!empty($canAdd)): ?>
                   <button type="submit" class="btn btn-warning col-xl-4">Insert</button>
+                <?php else: ?>
+                  <small class="text-danger">You don't have access.</small>
                 <?php endif; ?>
               </div>
 

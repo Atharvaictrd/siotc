@@ -104,6 +104,8 @@
                     <div class="col-md-2 d-flex align-items-end">
                         <?php if (!empty($canAdd)): ?>
                         <button type="submit" class="btn btn-primary w-100">Submit</button>
+                        <?php else: ?>
+                        <small class="text-danger">You don't have access.</small>
                         <?php endif; ?>
                     </div>
                 </div>

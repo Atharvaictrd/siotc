@@ -283,6 +283,8 @@ $sn = 0;
     <div class="col-md-2">
         <?php if (!empty($canEdit)): ?>
         <input type="submit" name="update" value="Update"  class="btn btn-warning">
+        <?php else: ?>
+        <small class="text-danger">You don't have access.</small>
         <?php endif; ?>
     </div>
     

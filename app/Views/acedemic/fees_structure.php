@@ -302,6 +302,8 @@ Session</b></div>
     <tr>
 		<td align="center"><input type="submit" name="Submit_data" value="Save information" style="height:30px; background-color: #0C6; width:150px; font:'Comic Sans MS', cursive; size:100px; border-radius: 20px;" /></td>
 			</tr>
+    <?php else: ?>
+    <tr><td colspan="3"><small class="text-danger">You don't have access.</small></td></tr>
     <?php endif; ?>
 </tbody>
 </table>

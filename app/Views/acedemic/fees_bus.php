@@ -275,7 +275,13 @@ Bus Fees Consession</h4>
 				<td align="center"><font color="#FF0000" size="+2"><?php 
 				$toal_bal_amount = $Actual_Amount-$paid_Amount;
 				echo number_format((($toal_bal_amount+$balance_scholarship)),2); ?><input type="hidden" name="Balance_amount" id="Balance_amount" value="<?php echo $amt =  $toal_bal_amount+$balance_scholarship; ?>" /></font></td>
-				<td align="center"><?php if (!empty($canAddBusFeesCollection)): ?><input type="text" align="middle" name="consession_fee" id="consession_fee" value="<?php echo ($_POST['consession_fee'] ?? '')?>" onkeyup="sum();" /><?php endif; ?>
+				<td align="center">
+                    <?php if (!empty($canAddBusFeesCollection)): ?>
+                        <input type="text" align="middle" name="consession_fee" id="consession_fee" value="<?php echo ($_POST['consession_fee'] ?? '')?>" onkeyup="sum();" />
+                    <?php else: ?>
+                        <small class="text-danger">You don't have access.</small>
+                    <?php endif; ?>
+                </td>
                 
                 </tr>
 			
@@ -285,6 +291,8 @@ Bus Fees Consession</h4>
 </table>
 <?php if (!empty($canAddBusFeesCollection)): ?>
 <input type="submit" name="Submit_data" value="Save information" style="height:30px; background-color: #0C6; width:150px; font:'Comic Sans MS', cursive; size:100px; border-radius: 20px;" />
+<?php else: ?>
+<small class="text-danger">You don't have access.</small>
 <?php endif; ?>
 </form>
 </div>

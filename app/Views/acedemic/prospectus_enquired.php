@@ -241,6 +241,9 @@ echo $no = $enq->prospect_no + 1;
                                 
                                 <button type="reset" class="btn btn-danger col-xl-3">Cancel</button>
                                 <?php endif; ?>
+                                <?php if (empty($canAdd)): ?>
+                                <small class="text-danger">You don't have access.</small>
+                                <?php endif; ?>
                             </div>
                         </div>
                     </form>
@@ -386,6 +389,8 @@ echo $no = $enq->prospect_no + 1;
                                     <!--<a href="id=<?php echo $fees_collection['prospect_id']; ?>" ><i class="fa fa-pen-to-square" style="color:blue;font-size:20px;"></i></a> /-->
                                     <?php if (!empty($canDelete)): ?>
                                     <a href="delete_prospect_enquired?id=<?php echo $fees_collection['prospect_id']; ?>" onclick="return confirm('Are you sure you want to reset this data?');"><i class="fa fa-trash-can" style="color:red;font-size:20px;"></i></a>
+                                    <?php else: ?>
+                                    <small class="text-danger">You don't have access.</small>
                                     <?php endif; ?>
                                 </td>
                             </tr>

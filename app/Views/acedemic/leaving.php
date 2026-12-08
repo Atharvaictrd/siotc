@@ -199,13 +199,14 @@ Reason of leaving</b></div>
 <div class="form-group row">
 <label class="col-lg-4 col-form-label form-label">&nbsp;</label>
 <div class="col-lg-6">
-  <?php if (!empty($canAddLeavingCertificate)): ?>
+<?php if (!empty($canAddLeavingCertificate)): ?>
 <button type="submit" class="btn btn-warning col-xl-4" name="submit">Submit</button>
+<?php else: ?>
+<small class="text-danger">You don't have access.</small>
+<?php endif; ?>
 </div>
 </div>
 </form>
-
-<?php endif; ?>
 </div>
 <div class="hljs-wrapper">
 <pre><code class="html" data-url="<?= base_url('assets/data/table-manage/keytable.json'); ?>"></code></pre>
